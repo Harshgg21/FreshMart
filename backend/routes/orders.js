@@ -43,46 +43,56 @@ router.get('/:id', async (req, res) => {
     }
 });
 
-// POST /api/orders -> create new order + insert order items + insert payment
+// POST /api/orders -> create new order + insert order items + insert payment + deduct stock
 router.post('/', async (req, res) => {
     const connection = await pool.getConnection();
     try {
         await connection.beginTransaction();
         
-        const { Order_ID, Order_Date, Total_Amount, Status, Discount, Customer_ID, Agent_ID, Payment, Items } = req.body;
+        const { Order_Date, Total_Amount, Status, Discount, Customer_ID, Agent_ID, Payment, Items } = req.body;
         
         // 1. Insert Order
         const orderQuery = `
-            INSERT INTO ORDERS (Order_ID, Order_Date, Total_Amount, Status, Discount, Customer_ID, Agent_ID)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO ORDERS (Order_Date, Total_Amount, Status, Discount, Customer_ID, Agent_ID)
+            VALUES (?, ?, ?, ?, ?, ?)
         `;
-        await connection.query(orderQuery, [Order_ID, Order_Date, Total_Amount, Status, Discount || 0, Customer_ID, Agent_ID]);
+        const [orderResult] = await connection.query(orderQuery, [Order_Date, Total_Amount, Status, Discount || 0, Customer_ID, Agent_ID]);
+        const newOrderId = orderResult.insertId;
         
-        // 2. Insert Order Items
+        // 2. Insert Order Items & Deduct Stock
         if (Items && Items.length > 0) {
             const itemQuery = `
                 INSERT INTO ORDER_ITEM (Order_ID, Product_ID, Quantity, Price)
                 VALUES ?
             `;
-            const itemValues = Items.map(item => [Order_ID, item.Product_ID, item.Quantity, item.Price]);
+            const itemValues = Items.map(item => [newOrderId, item.Product_ID, item.Quantity, item.Price]);
             await connection.query(itemQuery, [itemValues]);
+            
+            // Deduct Stock atomically
+            for (const item of Items) {
+                const stockQuery = `UPDATE PRODUCT SET Stock = Stock - ? WHERE Product_ID = ? AND Stock >= ?`;
+                const [stockResult] = await connection.query(stockQuery, [item.Quantity, item.Product_ID, item.Quantity]);
+                if (stockResult.affectedRows === 0) {
+                    throw new Error(`Insufficient stock for Product ID ${item.Product_ID}`);
+                }
+            }
         }
         
         // 3. Insert Payment
         if (Payment) {
             const paymentQuery = `
-                INSERT INTO PAYMENT (Payment_ID, Amount, Payment_Mode, Payment_Status, Payment_Date, Order_ID)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO PAYMENT (Amount, Payment_Mode, Payment_Status, Payment_Date, Order_ID)
+                VALUES (?, ?, ?, ?, ?)
             `;
-            await connection.query(paymentQuery, [Payment.Payment_ID, Payment.Amount, Payment.Payment_Mode, Payment.Payment_Status, Payment.Payment_Date, Order_ID]);
+            await connection.query(paymentQuery, [Payment.Amount, Payment.Payment_Mode, Payment.Payment_Status, Payment.Payment_Date, newOrderId]);
         }
         
         await connection.commit();
-        res.status(201).json({ success: true, data: 'Order created successfully' });
+        res.status(201).json({ success: true, data: { message: 'Order created successfully', Order_ID: newOrderId } });
     } catch (error) {
         await connection.rollback();
         console.error(error);
-        res.status(500).json({ success: false, data: 'Server Error' });
+        res.status(500).json({ success: false, data: error.message || 'Server Error' });
     } finally {
         connection.release();
     }

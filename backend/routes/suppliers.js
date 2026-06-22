@@ -22,12 +22,12 @@ router.get('/', async (req, res) => {
 // POST /api/suppliers -> add supplier
 router.post('/', async (req, res) => {
     try {
-        const { Supplier_ID, Supplier_Name, Contact_No, Address, GST_Number } = req.body;
+        const { Supplier_Name, Contact_No, Address, GST_Number } = req.body;
         const query = `
-            INSERT INTO SUPPLIER (Supplier_ID, Supplier_Name, Contact_No, Address, GST_Number)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO SUPPLIER (Supplier_Name, Contact_No, Address, GST_Number)
+            VALUES (?, ?, ?, ?)
         `;
-        await pool.query(query, [Supplier_ID, Supplier_Name, Contact_No, Address, GST_Number]);
+        await pool.query(query, [Supplier_Name, Contact_No, Address, GST_Number]);
         res.status(201).json({ success: true, data: 'Supplier added successfully' });
     } catch (error) {
         console.error(error);

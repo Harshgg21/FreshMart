@@ -34,13 +34,14 @@ router.get('/:id', async (req, res) => {
 // POST /api/customers -> add customer
 router.post('/', async (req, res) => {
     try {
-        const { Customer_ID, Customer_Name, Email, Phone, Address, Registration_Date, Loyalty_Points } = req.body;
+        const { Customer_Name, Email, Phone, Address, Registration_Date, Loyalty_Points } = req.body;
+        const finalEmail = (Email && Email.trim() !== '') ? Email.trim() : null;
         const query = `
-            INSERT INTO CUSTOMER (Customer_ID, Customer_Name, Email, Phone, Address, Registration_Date, Loyalty_Points)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO CUSTOMER (Customer_Name, Email, Phone, Address, Registration_Date, Loyalty_Points)
+            VALUES (?, ?, ?, ?, ?, ?)
         `;
-        await pool.query(query, [Customer_ID, Customer_Name, Email, Phone, Address, Registration_Date, Loyalty_Points || 0]);
-        res.status(201).json({ success: true, data: 'Customer added successfully' });
+        const [result] = await pool.query(query, [Customer_Name, finalEmail, Phone, Address, Registration_Date, Loyalty_Points || 0]);
+        res.status(201).json({ success: true, data: { message: 'Customer added successfully', Customer_ID: result.insertId } });
     } catch (error) {
         console.error(error);
         res.status(500).json({ success: false, data: 'Server Error' });

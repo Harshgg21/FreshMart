@@ -42,12 +42,12 @@ router.get('/:id', async (req, res) => {
 // POST /api/products -> insert new product
 router.post('/', async (req, res) => {
     try {
-        const { Product_ID, Product_Name, Price, Stock, Category_ID, Supplier_ID } = req.body;
+        const { Product_Name, Price, Stock, Category_ID, Supplier_ID } = req.body;
         const query = `
-            INSERT INTO PRODUCT (Product_ID, Product_Name, Price, Stock, Category_ID, Supplier_ID)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO PRODUCT (Product_Name, Price, Stock, Category_ID, Supplier_ID)
+            VALUES (?, ?, ?, ?, ?)
         `;
-        await pool.query(query, [Product_ID, Product_Name, Price, Stock, Category_ID, Supplier_ID]);
+        await pool.query(query, [Product_Name, Price, Stock, Category_ID, Supplier_ID]);
         res.status(201).json({ success: true, data: 'Product created successfully' });
     } catch (error) {
         console.error(error);
