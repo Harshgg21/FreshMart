@@ -1,10 +1,10 @@
-// FreshMart - Core Simulation Engine
+// FreshMart - Core Simulation Engine with Real API Backend
+const API_BASE = 'http://localhost:3000/api';
 
 // ============================================================
 // THEME TOGGLE SYSTEM
 // ============================================================
 (function () {
-    // Apply saved theme immediately to avoid flash
     const saved = localStorage.getItem('freshmart-theme') || 'light';
     document.documentElement.setAttribute('data-theme', saved);
 })();
@@ -47,81 +47,27 @@ function _syncThemeButton(theme) {
     }
 }
 
-// Sync button icon on DOM ready
 document.addEventListener('DOMContentLoaded', () => {
     const theme = document.documentElement.getAttribute('data-theme') || 'light';
     _syncThemeButton(theme);
 });
 
-// 1. Initial State Definition (Seed Data)
-const DEFAULT_STATE = {
-    products: [
-        { id: "PROD001", name: "Organic Honey", category: "Pantry", price: 12.50, stock: 45, minStock: 10, supplierId: "SUP001" },
-        { id: "PROD002", name: "Fresh Strawberries", category: "Produce", price: 3.99, stock: 8, minStock: 15, supplierId: "SUP002" },
-        { id: "PROD003", name: "Whole Wheat Bread", category: "Bakery", price: 2.49, stock: 20, minStock: 8, supplierId: "SUP003" },
-        { id: "PROD004", name: "Greek Yogurt", category: "Dairy", price: 5.99, stock: 25, minStock: 10, supplierId: "SUP004" },
-        { id: "PROD005", name: "Free Range Eggs (Dozen)", category: "Dairy", price: 4.50, stock: 35, minStock: 12, supplierId: "SUP001" },
-        { id: "PROD006", name: "Salmon Fillet (1lb)", category: "Meat & Seafood", price: 15.99, stock: 5, minStock: 6, supplierId: "SUP005" },
-        { id: "PROD007", name: "Brown Rice (5lb)", category: "Pantry", price: 8.99, stock: 50, minStock: 10, supplierId: "SUP003" },
-        { id: "PROD008", name: "Organic Milk (Gallon)", category: "Dairy", price: 4.89, stock: 30, minStock: 8, supplierId: "SUP004" },
-        { id: "PROD009", name: "Avocados (Bag)", category: "Produce", price: 4.99, stock: 3, minStock: 10, supplierId: "SUP002" },
-        { id: "PROD010", name: "Fresh Spinach", category: "Produce", price: 2.99, stock: 18, minStock: 8, supplierId: "SUP002" }
-    ],
-    suppliers: [
-        { id: "SUP001", name: "Green Valley Farms", contact: "Alice Johnson", email: "alice@greenvalley.com", category: "Dairy & Eggs" },
-        { id: "SUP002", name: "Golden State Produce", contact: "Robert Lee", email: "robert@goldenstate.com", category: "Produce" },
-        { id: "SUP003", name: "Sunrise Bakery & Grains", contact: "Sarah Miller", email: "sarah@sunrisebakery.com", category: "Bakery & Pantry" },
-        { id: "SUP004", name: "Pure Dairy Distributors", contact: "David Smith", email: "david@puredairy.com", category: "Dairy" },
-        { id: "SUP005", name: "Oceanic Seafoods", contact: "Marcus Vance", email: "marcus@oceanic.com", category: "Meat & Seafood" }
-    ],
-    customers: [
-        { id: "CUST001", name: "John Doe", phone: "555-0199", email: "john.doe@example.com", visits: 12, totalSpent: 284.50 },
-        { id: "CUST002", name: "Jane Smith", phone: "555-0142", email: "jane.smith@example.com", visits: 8, totalSpent: 195.20 },
-        { id: "CUST003", name: "Bob Johnson", phone: "555-0188", email: "bob.j@example.com", visits: 24, totalSpent: 620.45 },
-        { id: "CUST004", name: "Alice Brown", phone: "555-0155", email: "alice.b@example.com", visits: 4, totalSpent: 72.30 },
-        { id: "CUST005", name: "Charlie Davis", phone: "555-0177", email: "charlie.d@example.com", visits: 15, totalSpent: 340.10 }
-    ],
-    orders: [
-        { id: "ORD001", customerName: "John Doe", date: "2026-06-18", total: 45.97, itemsCount: 4, status: "Delivered", paymentStatus: "Paid" },
-        { id: "ORD002", customerName: "Bob Johnson", date: "2026-06-19", total: 112.50, itemsCount: 8, status: "Shipped", paymentStatus: "Paid" },
-        { id: "ORD003", customerName: "Jane Smith", date: "2026-06-20", total: 24.95, itemsCount: 3, status: "Pending", paymentStatus: "Unpaid" },
-        { id: "ORD004", customerName: "Charlie Davis", date: "2026-06-20", total: 89.20, itemsCount: 6, status: "Delivered", paymentStatus: "Paid" },
-        { id: "ORD005", customerName: "Alice Brown", date: "2026-06-20", total: 15.99, itemsCount: 1, status: "Pending", paymentStatus: "Paid" }
-    ],
-    salesHistory: [
-        { month: "Jan", sales: 12000 },
-        { month: "Feb", sales: 15000 },
-        { month: "Mar", sales: 18000 },
-        { month: "Apr", sales: 14000 },
-        { month: "May", sales: 21000 },
-        { month: "Jun", sales: 25000 }
-    ]
-};
-
-// Global DB State
-let dbState = JSON.parse(JSON.stringify(DEFAULT_STATE));
-
-// 2. URL State Preservation Logic
-function getURLState() {
-    const params = new URLSearchParams(window.location.search);
-    const dbParam = params.get('db');
-    if (dbParam) {
-        try {
-            const decoded = decodeURIComponent(escape(atob(dbParam)));
-            return JSON.parse(decoded);
-        } catch (e) {
-            console.error("Failed to decode db state from URL", e);
+// Helper for Fetch
+async function apiFetch(endpoint, options = {}) {
+    try {
+        const response = await fetch(`${API_BASE}${endpoint}`, {
+            headers: { 'Content-Type': 'application/json' },
+            ...options
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+            throw new Error(data.data || data.message || 'API Error');
         }
+        return data.data;
+    } catch (err) {
+        showToast(err.message, 'danger');
+        throw err;
     }
-    return null;
-}
-
-function getUrlWithState(targetUrl) {
-    const stateStr = JSON.stringify(dbState);
-    const encoded = btoa(unescape(encodeURIComponent(stateStr)));
-    const url = new URL(targetUrl, window.location.href);
-    url.searchParams.set('db', encoded);
-    return url.toString();
 }
 
 function initNavLinks() {
@@ -130,56 +76,48 @@ function initNavLinks() {
         if (href && href.endsWith('.html') && !href.startsWith('http') && href !== 'index.html') {
             link.addEventListener('click', (e) => {
                 e.preventDefault();
-                window.location.href = getUrlWithState(href);
+                window.location.href = href;
             });
         }
     });
 }
 
 function triggerNavigation(targetUrl) {
-    window.location.href = getUrlWithState(targetUrl);
+    window.location.href = targetUrl;
 }
 
 // 3. UI Helpers: Notification & Sidebar Toggle & System Clock
 function showToast(message, type = 'success') {
     const container = document.getElementById('toast-container');
     if (!container) return;
-    
+
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
-    
+
     let icon = `
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
     `;
-    if (type === 'danger') {
-        icon = `
-            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-        `;
-    } else if (type === 'warning') {
+    if (type === 'danger' || type === 'warning') {
         icon = `
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
         `;
     }
-    
+
     toast.innerHTML = `
         ${icon}
         <span>${message}</span>
     `;
-    
+
     container.appendChild(toast);
-    
-    // Animate slide-in
+
     setTimeout(() => {
         toast.classList.add('active');
     }, 10);
-    
-    // Slide-out and remove
+
     setTimeout(() => {
         toast.classList.remove('active');
         setTimeout(() => {
@@ -191,7 +129,7 @@ function showToast(message, type = 'success') {
 function initClock() {
     const clockEl = document.getElementById('system-clock');
     if (!clockEl) return;
-    
+
     const updateTime = () => {
         const now = new Date();
         const hrs = String(now.getHours()).padStart(2, '0');
@@ -199,7 +137,7 @@ function initClock() {
         const secs = String(now.getSeconds()).padStart(2, '0');
         clockEl.textContent = `${hrs}:${mins}:${secs}`;
     };
-    
+
     updateTime();
     setInterval(updateTime, 1000);
 }
@@ -207,13 +145,12 @@ function initClock() {
 function initSidebarToggle() {
     const toggleBtn = document.getElementById('sidebar-toggle');
     const sidebar = document.getElementById('sidebar');
-    
+
     if (toggleBtn && sidebar) {
         toggleBtn.addEventListener('click', () => {
             sidebar.classList.toggle('active');
         });
-        
-        // Close sidebar if user clicks outside on mobile
+
         document.addEventListener('click', (e) => {
             if (window.innerWidth <= 768 && sidebar.classList.contains('active') && !sidebar.contains(e.target) && e.target !== toggleBtn) {
                 sidebar.classList.remove('active');
@@ -227,19 +164,17 @@ function initModals() {
     document.querySelectorAll('[data-modal-target]').forEach(btn => {
         btn.addEventListener('click', () => {
             const modalId = btn.getAttribute('data-modal-target');
-            const modal = document.getElementById(modalId);
-            if (modal) modal.classList.add('active');
+            openModal(modalId);
         });
     });
-    
+
     document.querySelectorAll('[data-modal-close]').forEach(btn => {
         btn.addEventListener('click', () => {
             const modal = btn.closest('.modal-overlay');
             if (modal) modal.classList.remove('active');
         });
     });
-    
-    // Close modal when clicking on overlay
+
     document.querySelectorAll('.modal-overlay').forEach(overlay => {
         overlay.addEventListener('click', (e) => {
             if (e.target === overlay) {
@@ -261,20 +196,14 @@ function openModal(modalId) {
 
 // 5. Page Rendering & Logic Router
 document.addEventListener('DOMContentLoaded', () => {
-    const urlState = getURLState();
-    if (urlState) {
-        dbState = urlState;
-    }
-    
     initNavLinks();
     initClock();
     initSidebarToggle();
     initModals();
-    
-    // Route page initialization based on URL name
+
     const path = window.location.pathname;
     const page = path.substring(path.lastIndexOf('/') + 1);
-    
+
     if (page === 'dashboard.html') {
         renderDashboard();
     } else if (page === 'products.html') {
@@ -294,19 +223,15 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
-// ==========================================
-// MOCK LOGIN PAGE LOGIC
-// ==========================================
 function initLogin() {
     const form = document.getElementById('login-form');
     if (!form) return;
-    
+
     form.addEventListener('submit', (e) => {
         e.preventDefault();
         const username = document.getElementById('username').value.trim();
         const password = document.getElementById('password').value.trim();
-        
-        // Mock simple validation
+
         if (username.toLowerCase() === 'admin' && password === 'admin123') {
             showToast("Login successful! Redirecting...");
             setTimeout(() => {
@@ -321,101 +246,87 @@ function initLogin() {
 // ==========================================
 // DASHBOARD VIEW RENDERING
 // ==========================================
-function renderDashboard() {
-    // Math & Metrics
-    const totalProducts = dbState.products.length;
-    const lowStockCount = dbState.products.filter(p => p.stock <= p.minStock).length;
-    const activeSuppliers = dbState.suppliers.length;
-    
-    const paidOrders = dbState.orders.filter(o => o.paymentStatus === 'Paid');
-    const totalSales = paidOrders.reduce((sum, o) => sum + o.total, 0);
-    
-    // Update metric DOM elements
-    document.getElementById('metric-total-products').textContent = totalProducts;
-    document.getElementById('metric-low-stock').textContent = lowStockCount;
-    document.getElementById('metric-active-suppliers').textContent = activeSuppliers;
-    document.getElementById('metric-total-sales').textContent = `₹${totalSales.toFixed(2)}`;
-    
-    // Draw Low Stock Alert rows
-    const lowStockTable = document.getElementById('dashboard-low-stock-body');
-    if (lowStockTable) {
-        const lowStockItems = dbState.products.filter(p => p.stock <= p.minStock);
-        if (lowStockItems.length === 0) {
-            lowStockTable.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">No low stock items. All inventory levels optimal!</td></tr>`;
-        } else {
-            lowStockTable.innerHTML = lowStockItems.map(p => {
-                const badgeClass = p.stock === 0 ? 'danger' : 'warning';
-                const statusText = p.stock === 0 ? 'Out of Stock' : 'Low Stock';
+async function renderDashboard() {
+    document.getElementById('metric-total-products').textContent = "Loading...";
+    document.getElementById('metric-low-stock').textContent = "Loading...";
+    document.getElementById('metric-active-suppliers').textContent = "Loading...";
+    document.getElementById('metric-total-sales').textContent = "Loading...";
+
+    try {
+        const [products, lowStock, orders, suppliers] = await Promise.all([
+            apiFetch('/products'),
+            apiFetch('/inventory/low-stock'),
+            apiFetch('/orders'),
+            apiFetch('/suppliers')
+        ]);
+
+        const totalProducts = products.length;
+        const lowStockCount = lowStock.length;
+        const activeSuppliers = suppliers.length;
+
+        const paidOrders = orders.filter(o => o.Total_Amount); // Assuming all in db are completed/paid
+        const totalSales = orders.reduce((sum, o) => sum + parseFloat(o.Total_Amount || 0), 0);
+
+        document.getElementById('metric-total-products').textContent = totalProducts;
+        document.getElementById('metric-low-stock').textContent = lowStockCount;
+        document.getElementById('metric-active-suppliers').textContent = activeSuppliers;
+        document.getElementById('metric-total-sales').textContent = `₹${totalSales.toFixed(2)}`;
+        
+        const lowStockTable = document.getElementById('dashboard-low-stock-body');
+        if (lowStockTable) {
+            if (lowStock.length === 0) {
+                lowStockTable.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">No low stock items. All inventory levels optimal!</td></tr>`;
+            } else {
+                lowStockTable.innerHTML = lowStock.map(p => {
+                    const badgeClass = p.Stock === 0 ? 'danger' : 'warning';
+                    const statusText = p.Stock === 0 ? 'Out of Stock' : 'Low Stock';
+                    return `
+                        <tr>
+                            <td><strong>${p.Product_Name}</strong></td>
+                            <td>${p.Supplier_Name || 'N/A'}</td>
+                            <td style="color: var(--danger); font-weight: 600;">${p.Stock} units</td>
+                            <td><span class="badge ${badgeClass}">${statusText}</span></td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+        
+        const recentOrdersTable = document.getElementById('dashboard-recent-orders-body');
+        if (recentOrdersTable) {
+            const sortedOrders = [...orders].reverse().slice(0, 5);
+            recentOrdersTable.innerHTML = sortedOrders.map(o => {
+                const statusClass = o.Status === 'Delivered' ? 'success' : o.Status === 'Shipped' ? 'info' : 'warning';
                 return `
                     <tr>
-                        <td><strong>${p.name}</strong></td>
-                        <td>${p.category}</td>
-                        <td style="color: var(--danger); font-weight: 600;">${p.stock} units</td>
-                        <td><span class="badge ${badgeClass}">${statusText}</span></td>
+                        <td><code>${o.Order_ID}</code></td>
+                        <td>${o.Customer_Name || 'Walk-in'}</td>
+                        <td>₹${parseFloat(o.Total_Amount || 0).toFixed(2)}</td>
+                        <td><span class="badge ${statusClass}">${o.Status}</span></td>
+                        <td><span class="badge success">Paid</span></td>
                     </tr>
                 `;
             }).join('');
         }
-    }
-    
-    // Draw Recent Orders
-    const recentOrdersTable = document.getElementById('dashboard-recent-orders-body');
-    if (recentOrdersTable) {
-        const sortedOrders = [...dbState.orders].reverse().slice(0, 5);
-        recentOrdersTable.innerHTML = sortedOrders.map(o => {
-            const statusClass = o.status === 'Delivered' ? 'success' : o.status === 'Shipped' ? 'info' : 'warning';
-            const payClass = o.paymentStatus === 'Paid' ? 'success' : 'danger';
-            return `
-                <tr>
-                    <td><code>${o.id}</code></td>
-                    <td>${o.customerName}</td>
-                    <td>₹${o.total.toFixed(2)}</td>
-                    <td><span class="badge ${statusClass}">${o.status}</span></td>
-                    <td><span class="badge ${payClass}">${o.paymentStatus}</span></td>
-                </tr>
-            `;
-        }).join('');
-    }
-    
-    // Render SVG Bar Chart for Sales History
-    const barChartContainer = document.getElementById('sales-bar-chart');
-    if (barChartContainer) {
-        const maxSales = Math.max(...dbState.salesHistory.map(s => s.sales));
-        barChartContainer.innerHTML = dbState.salesHistory.map(s => {
-            const heightPercent = (s.sales / maxSales) * 80 + 10; // offset slightly
-            return `
-                <div class="chart-bar-wrapper">
-                    <div class="chart-bar" style="height: ${heightPercent}%;">
-                        <div class="chart-value">₹${s.sales}</div>
-                    </div>
-                    <div class="chart-label">${s.month}</div>
-                </div>
-            `;
-        }).join('');
-    }
-    
-    // Render SVG Circle Donut Chart for Stock Health Ratio
-    const donutCircle = document.getElementById('donut-circle-progress');
-    const donutPercentage = document.getElementById('donut-percentage');
-    if (donutCircle && donutPercentage) {
-        const healthyProducts = totalProducts - lowStockCount;
-        const healthPercent = totalProducts > 0 ? Math.round((healthyProducts / totalProducts) * 100) : 100;
         
-        donutPercentage.textContent = `${healthPercent}%`;
-        
-        // SVG dash array calculation (radius=40, circumference = 2 * pi * r = ~251.2)
-        const circumference = 251.2;
-        const strokeDashoffset = circumference - (healthPercent / 100) * circumference;
-        donutCircle.style.strokeDasharray = `${circumference}`;
-        donutCircle.style.strokeDashoffset = `${strokeDashoffset}`;
-        
-        if (healthPercent < 50) {
-            donutCircle.style.stroke = 'var(--danger)';
-        } else if (healthPercent < 80) {
-            donutCircle.style.stroke = 'var(--warning)';
-        } else {
-            donutCircle.style.stroke = 'var(--primary)';
+        const donutCircle = document.getElementById('donut-circle-progress');
+        const donutPercentage = document.getElementById('donut-percentage');
+        if (donutCircle && donutPercentage) {
+            const healthyProducts = totalProducts - lowStockCount;
+            const healthPercent = totalProducts > 0 ? Math.round((healthyProducts / totalProducts) * 100) : 100;
+            
+            donutPercentage.textContent = `${healthPercent}%`;
+            const circumference = 251.2;
+            const strokeDashoffset = circumference - (healthPercent / 100) * circumference;
+            donutCircle.style.strokeDasharray = `${circumference}`;
+            donutCircle.style.strokeDashoffset = `${strokeDashoffset}`;
+            
+            if (healthPercent < 50) donutCircle.style.stroke = 'var(--danger)';
+            else if (healthPercent < 80) donutCircle.style.stroke = 'var(--warning)';
+            else donutCircle.style.stroke = 'var(--primary)';
         }
+    } catch (e) {
+        console.error("Dashboard render failed", e);
     }
 }
 
@@ -423,141 +334,156 @@ function renderDashboard() {
 // PRODUCTS PAGE CRUD RENDERING
 // ==========================================
 let editingProductId = null;
+let allProducts = [];
 
-function renderProducts() {
-    const searchInput = document.getElementById('product-search');
-    const categorySelect = document.getElementById('product-category-filter');
+async function renderProducts() {
     const tableBody = document.getElementById('products-table-body');
     const supplierDropdown = document.getElementById('prod-supplier');
     
     if (!tableBody) return;
+    tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center;">Loading...</td></tr>`;
     
-    // Pre-populate supplier options in add/edit form dropdown
-    if (supplierDropdown) {
-        supplierDropdown.innerHTML = `<option value="">Select Supplier</option>` + 
-            dbState.suppliers.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
-    }
-    
-    const filterAndRender = () => {
-        const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-        const catFilter = categorySelect ? categorySelect.value : '';
+    try {
+        const [products, suppliers] = await Promise.all([
+            apiFetch('/products'),
+            apiFetch('/suppliers')
+        ]);
+        allProducts = products;
         
-        const filtered = dbState.products.filter(p => {
-            const matchesQuery = p.name.toLowerCase().includes(query) || p.id.toLowerCase().includes(query);
-            const matchesCat = catFilter === '' || p.category === catFilter;
-            return matchesQuery && matchesCat;
-        });
-        
-        if (filtered.length === 0) {
-            tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-secondary);">No products match your search.</td></tr>`;
-            return;
+        if (supplierDropdown) {
+            supplierDropdown.innerHTML = `<option value="">Select Supplier</option>` + 
+                suppliers.map(s => `<option value="${s.Supplier_ID}">${s.Supplier_Name}</option>`).join('');
         }
         
-        tableBody.innerHTML = filtered.map(p => {
-            const supplier = dbState.suppliers.find(s => s.id === p.supplierId);
-            const supplierName = supplier ? supplier.name : 'Unknown';
-            const stockBadge = p.stock === 0 
-                ? `<span class="badge danger">Out of Stock (0)</span>` 
-                : p.stock <= p.minStock 
-                    ? `<span class="badge warning">Low Stock (${p.stock})</span>` 
-                    : `<span class="badge success">In Stock (${p.stock})</span>`;
-                    
-            return `
-                <tr>
-                    <td><code>${p.id}</code></td>
-                    <td><strong>${p.name}</strong></td>
-                    <td><span class="badge info">${p.category}</span></td>
-                    <td style="font-weight: 600;">₹${p.price.toFixed(2)}</td>
-                    <td>${stockBadge}</td>
-                    <td>${supplierName}</td>
-                    <td>
-                        <div style="display: flex; gap: 8px;">
-                            <button class="icon-btn edit" onclick="triggerEditProduct('${p.id}')" title="Edit Product">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                            </button>
-                            <button class="icon-btn delete" onclick="triggerDeleteProduct('${p.id}')" title="Delete Product">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-    };
-    
-    // Bind search and filter events
-    if (searchInput) searchInput.addEventListener('input', filterAndRender);
-    if (categorySelect) categorySelect.addEventListener('change', filterAndRender);
-    
-    // Product Add/Edit Form submit logic
-    const form = document.getElementById('product-form');
-    if (form) {
-        form.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const name = document.getElementById('prod-name').value.trim();
-            const category = document.getElementById('prod-category').value;
-            const price = parseFloat(document.getElementById('prod-price').value);
-            const stock = parseInt(document.getElementById('prod-stock').value);
-            const minStock = parseInt(document.getElementById('prod-min-stock').value);
-            const supplierId = document.getElementById('prod-supplier').value;
-            
-            if (editingProductId) {
-                // Update product in array
-                const index = dbState.products.findIndex(p => p.id === editingProductId);
-                if (index !== -1) {
-                    dbState.products[index] = {
-                        ...dbState.products[index],
-                        name, category, price, stock, minStock, supplierId
-                    };
-                    showToast(`Product ${editingProductId} updated successfully!`);
-                }
-            } else {
-                // Create new product
-                const nextNum = String(dbState.products.length + 1).padStart(3, '0');
-                const newId = `PROD${nextNum}`;
-                dbState.products.push({
-                    id: newId, name, category, price, stock, minStock, supplierId
-                });
-                showToast(`Product ${newId} created successfully!`);
-            }
-            
-            closeModal('product-modal');
-            form.reset();
-            editingProductId = null;
-            filterAndRender();
-        });
+        filterProducts();
+    } catch (e) {
+        tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: red;">Failed to load products.</td></tr>`;
     }
     
-    // Trigger first render
-    filterAndRender();
+    const searchInput = document.getElementById('product-search');
+    const categorySelect = document.getElementById('product-category-filter');
+    if (searchInput) searchInput.oninput = filterProducts;
+    if (categorySelect) categorySelect.onchange = filterProducts;
+    
+    const form = document.getElementById('product-form');
+    if (form) {
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            const Product_ID = editingProductId || Math.floor(Math.random() * 10000);
+            const Product_Name = document.getElementById('prod-name').value.trim();
+            const Category_ID = document.getElementById('prod-category').value;
+            const Price = parseFloat(document.getElementById('prod-price').value);
+            const Stock = parseInt(document.getElementById('prod-stock').value);
+            const Supplier_ID = document.getElementById('prod-supplier').value;
+            
+            const payload = { Product_ID, Product_Name, Price, Stock, Category_ID, Supplier_ID };
+            
+            try {
+                if (editingProductId) {
+                    await apiFetch(`/products/${editingProductId}`, {
+                        method: 'PUT',
+                        body: JSON.stringify(payload)
+                    });
+                    showToast(`Product updated successfully!`);
+                } else {
+                    await apiFetch('/products', {
+                        method: 'POST',
+                        body: JSON.stringify(payload)
+                    });
+                    showToast(`Product created successfully!`);
+                }
+                closeModal('product-modal');
+                form.reset();
+                editingProductId = null;
+                renderProducts();
+            } catch (err) {
+                console.error("Save product failed", err);
+            }
+        };
+    }
 }
 
-// Global scope window methods for listing actions
-window.triggerEditProduct = function(productId) {
-    const prod = dbState.products.find(p => p.id === productId);
-    if (!prod) return;
+function filterProducts() {
+    const tableBody = document.getElementById('products-table-body');
+    const searchInput = document.getElementById('product-search');
+    const categorySelect = document.getElementById('product-category-filter');
     
-    editingProductId = productId;
-    document.getElementById('modal-title-text').textContent = 'Edit Product Details';
-    document.getElementById('prod-name').value = prod.name;
-    document.getElementById('prod-category').value = prod.category;
-    document.getElementById('prod-price').value = prod.price;
-    document.getElementById('prod-stock').value = prod.stock;
-    document.getElementById('prod-min-stock').value = prod.minStock;
-    document.getElementById('prod-supplier').value = prod.supplierId;
+    const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+    const catFilter = categorySelect ? categorySelect.value : '';
     
-    openModal('product-modal');
+    const filtered = allProducts.filter(p => {
+        const matchesQuery = p.Product_Name.toLowerCase().includes(query) || String(p.Product_ID).includes(query);
+        const catNameMatch = p.Category_Name ? p.Category_Name : p.Category_ID;
+        const matchesCat = catFilter === '' || String(catNameMatch).toLowerCase() === String(catFilter).toLowerCase();
+        return matchesQuery && matchesCat;
+    });
+    
+    if (filtered.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-secondary);">No products match your search.</td></tr>`;
+        return;
+    }
+    
+    tableBody.innerHTML = filtered.map(p => {
+        const minStock = 10;
+        const stockBadge = p.Stock === 0 
+            ? `<span class="badge danger">Out of Stock (0)</span>` 
+            : p.Stock <= minStock 
+                ? `<span class="badge warning">Low Stock (${p.Stock})</span>` 
+                : `<span class="badge success">In Stock (${p.Stock})</span>`;
+                
+        return `
+            <tr>
+                <td><code>${p.Product_ID}</code></td>
+                <td><strong>${p.Product_Name}</strong></td>
+                <td><span class="badge info">${p.Category_Name || p.Category_ID}</span></td>
+                <td style="font-weight: 600;">₹${parseFloat(p.Price).toFixed(2)}</td>
+                <td>${stockBadge}</td>
+                <td>${p.Supplier_Name || 'Unknown'}</td>
+                <td>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="icon-btn edit" onclick="triggerEditProduct('${p.Product_ID}')" title="Edit Product">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                        </button>
+                        <button class="icon-btn delete" onclick="triggerDeleteProduct('${p.Product_ID}')" title="Delete Product">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+window.triggerEditProduct = async function(productId) {
+    try {
+        const prod = await apiFetch(`/products/${productId}`);
+        editingProductId = productId;
+        document.getElementById('modal-title-text').textContent = 'Edit Product Details';
+        document.getElementById('prod-name').value = prod.Product_Name;
+        document.getElementById('prod-category').value = prod.Category_ID || 1;
+        document.getElementById('prod-price').value = prod.Price;
+        document.getElementById('prod-stock').value = prod.Stock;
+        document.getElementById('prod-min-stock').value = 10;
+        document.getElementById('prod-supplier').value = prod.Supplier_ID || '';
+        openModal('product-modal');
+    } catch(e) {
+        console.error(e);
+    }
 };
 
-window.triggerDeleteProduct = function(productId) {
+window.triggerDeleteProduct = async function(productId) {
     if (confirm(`Are you sure you want to delete Product ID: ${productId}?`)) {
-        dbState.products = dbState.products.filter(p => p.id !== productId);
-        showToast(`Product ${productId} deleted successfully.`, "warning");
-        renderProducts();
+        try {
+            await apiFetch(`/products/${productId}`, { method: 'DELETE' });
+            showToast(`Product ${productId} deleted successfully.`, "warning");
+            renderProducts();
+        } catch(e) {
+            console.error(e);
+        }
     }
 };
 
@@ -572,105 +498,107 @@ window.triggerAddProduct = function() {
 // ==========================================
 // INVENTORY LEVEL MONITORING LOGIC
 // ==========================================
-function renderInventory() {
+let allInventory = [];
+
+async function renderInventory() {
+    const tableBody = document.getElementById('inventory-table-body');
+    if (!tableBody) return;
+    tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center;">Loading...</td></tr>`;
+    
+    try {
+        allInventory = await apiFetch('/inventory');
+        filterInventory();
+    } catch(e) {
+        tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: red;">Failed to load inventory.</td></tr>`;
+    }
+    
+    const searchInput = document.getElementById('inventory-search');
+    const statusFilter = document.getElementById('inventory-status-filter');
+    if (searchInput) searchInput.oninput = filterInventory;
+    if (statusFilter) statusFilter.onchange = filterInventory;
+}
+
+function filterInventory() {
     const tableBody = document.getElementById('inventory-table-body');
     const searchInput = document.getElementById('inventory-search');
     const statusFilter = document.getElementById('inventory-status-filter');
     
-    if (!tableBody) return;
+    const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+    const filterVal = statusFilter ? statusFilter.value : 'all';
     
-    const filterAndRender = () => {
-        const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-        const filterVal = statusFilter ? statusFilter.value : 'all'; // all, low, normal, out
-        
-        const filtered = dbState.products.filter(p => {
-            const matchesQuery = p.name.toLowerCase().includes(query) || p.id.toLowerCase().includes(query);
-            
-            let matchesStatus = true;
-            if (filterVal === 'low') {
-                matchesStatus = p.stock > 0 && p.stock <= p.minStock;
-            } else if (filterVal === 'out') {
-                matchesStatus = p.stock === 0;
-            } else if (filterVal === 'normal') {
-                matchesStatus = p.stock > p.minStock;
-            }
-            return matchesQuery && matchesStatus;
-        });
-        
-        if (filtered.length === 0) {
-            tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-secondary);">No stock items matching rules.</td></tr>`;
-            return;
-        }
-        
-        tableBody.innerHTML = filtered.map(p => {
-            const statusClass = p.stock === 0 ? 'danger' : p.stock <= p.minStock ? 'warning' : 'success';
-            const statusText = p.stock === 0 ? 'Out of Stock' : p.stock <= p.minStock ? 'Low Stock' : 'Optimal';
-            return `
-                <tr>
-                    <td><code>${p.id}</code></td>
-                    <td><strong>${p.name}</strong></td>
-                    <td style="font-weight: 500;">${p.stock} units</td>
-                    <td>${p.minStock} units</td>
-                    <td><span class="badge ${statusClass}">${statusText}</span></td>
-                    <td>
-                        <div style="display: flex; gap: 8px; align-items: center;">
-                            <button class="icon-btn" onclick="adjustStock('${p.id}', -5)" title="Remove 5 units">
-                                -5
-                            </button>
-                            <button class="icon-btn" onclick="adjustStock('${p.id}', -1)" title="Remove 1 unit">
-                                -1
-                            </button>
-                            <button class="icon-btn" onclick="adjustStock('${p.id}', 1)" title="Add 1 unit">
-                                +1
-                            </button>
-                            <button class="icon-btn" onclick="adjustStock('${p.id}', 5)" title="Add 5 units">
-                                +5
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-    };
-    
-    if (searchInput) searchInput.addEventListener('input', filterAndRender);
-    if (statusFilter) statusFilter.addEventListener('change', filterAndRender);
-    
-    filterAndRender();
-}
-
-window.adjustStock = function(productId, amount) {
-    const prod = dbState.products.find(p => p.id === productId);
-    if (!prod) return;
-    
-    const originalStock = prod.stock;
-    prod.stock = Math.max(0, prod.stock + amount);
-    
-    if (prod.stock === 0 && originalStock > 0) {
-        showToast(`Warning: Product ${prod.name} has run out of stock!`, "danger");
-    } else if (prod.stock <= prod.minStock && originalStock > prod.minStock) {
-        showToast(`Alert: Product ${prod.name} dropped below minimum threshold.`, "warning");
-    } else {
-        showToast(`Stock updated: ${prod.stock} units.`);
-    }
-    
-    renderInventory();
-};
-
-window.triggerAutoReorder = function() {
-    let reorderCount = 0;
-    dbState.products.forEach(p => {
-        if (p.stock <= p.minStock) {
-            p.stock = p.minStock + 40; // Restock to comfortable level
-            reorderCount++;
-        }
+    const filtered = allInventory.filter(p => {
+        const matchesQuery = p.Product_Name.toLowerCase().includes(query) || String(p.Product_ID).includes(query);
+        const minStock = 50;
+        let matchesStatus = true;
+        if (filterVal === 'low') matchesStatus = p.Stock > 0 && p.Stock <= minStock;
+        else if (filterVal === 'out') matchesStatus = p.Stock === 0;
+        else if (filterVal === 'normal') matchesStatus = p.Stock > minStock;
+        return matchesQuery && matchesStatus;
     });
     
-    if (reorderCount > 0) {
-        showToast(`Auto-reorder generated for ${reorderCount} low-stock products. Stock replenished!`, "success");
+    if (filtered.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-secondary);">No stock items matching rules.</td></tr>`;
+        return;
+    }
+    
+    tableBody.innerHTML = filtered.map(p => {
+        const minStock = 50;
+        const statusClass = p.Stock === 0 ? 'danger' : p.Stock <= minStock ? 'warning' : 'success';
+        const statusText = p.Stock === 0 ? 'Out of Stock' : p.Stock <= minStock ? 'Low Stock' : 'Optimal';
+        return `
+            <tr>
+                <td><code>${p.Product_ID}</code></td>
+                <td><strong>${p.Product_Name}</strong></td>
+                <td style="font-weight: 500;">${p.Stock} units</td>
+                <td>${minStock} units</td>
+                <td><span class="badge ${statusClass}">${statusText}</span></td>
+                <td>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <button class="icon-btn" onclick="adjustStock('${p.Product_ID}', -5)" title="Remove 5 units">-5</button>
+                        <button class="icon-btn" onclick="adjustStock('${p.Product_ID}', -1)" title="Remove 1 unit">-1</button>
+                        <button class="icon-btn" onclick="adjustStock('${p.Product_ID}', 1)" title="Add 1 unit">+1</button>
+                        <button class="icon-btn" onclick="adjustStock('${p.Product_ID}', 5)" title="Add 5 units">+5</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+window.adjustStock = async function(productId, amount) {
+    const prod = allInventory.find(p => p.Product_ID == productId);
+    if (!prod) return;
+    
+    const newStock = Math.max(0, prod.Stock + amount);
+    try {
+        await apiFetch(`/inventory/${productId}/stock`, {
+            method: 'PUT',
+            body: JSON.stringify({ Stock: newStock })
+        });
+        showToast(`Stock updated to ${newStock} units.`);
         renderInventory();
-    } else {
-        showToast("All items have sufficient stock. Auto-reorder not required.", "info");
+    } catch(e) {
+        console.error(e);
+    }
+};
+
+window.triggerAutoReorder = async function() {
+    try {
+        const lowStockItems = await apiFetch('/inventory/low-stock');
+        if (lowStockItems.length > 0) {
+            for (let item of lowStockItems) {
+                await apiFetch(`/inventory/${item.Product_ID}/stock`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ Stock: item.Stock + 40 })
+                });
+            }
+            showToast(`Auto-reorder generated for ${lowStockItems.length} low-stock products. Stock replenished!`, "success");
+            renderInventory();
+        } else {
+            showToast("All items have sufficient stock. Auto-reorder not required.", "info");
+        }
+    } catch(e) {
+        console.error(e);
     }
 };
 
@@ -678,111 +606,121 @@ window.triggerAutoReorder = function() {
 // SUPPLIERS PAGE CRUD RENDERING
 // ==========================================
 let editingSupplierId = null;
+let allSuppliers = [];
 
-function renderSuppliers() {
+async function renderSuppliers() {
     const tableBody = document.getElementById('suppliers-table-body');
-    const searchInput = document.getElementById('supplier-search');
-    
     if (!tableBody) return;
+    tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center;">Loading...</td></tr>`;
     
-    const filterAndRender = () => {
-        const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-        
-        const filtered = dbState.suppliers.filter(s => {
-            return s.name.toLowerCase().includes(query) || s.id.toLowerCase().includes(query) || s.contact.toLowerCase().includes(query);
-        });
-        
-        if (filtered.length === 0) {
-            tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-secondary);">No suppliers found.</td></tr>`;
-            return;
-        }
-        
-        tableBody.innerHTML = filtered.map(s => {
-            const count = dbState.products.filter(p => p.supplierId === s.id).length;
-            return `
-                <tr>
-                    <td><code>${s.id}</code></td>
-                    <td><strong>${s.name}</strong></td>
-                    <td>${s.contact}</td>
-                    <td>${s.email}</td>
-                    <td><span class="badge info">${count} Products</span></td>
-                    <td>
-                        <div style="display: flex; gap: 8px;">
-                            <button class="icon-btn edit" onclick="triggerEditSupplier('${s.id}')" title="Edit Supplier">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                            </button>
-                            <button class="icon-btn delete" onclick="triggerDeleteSupplier('${s.id}')" title="Delete Supplier">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-    };
+    try {
+        allSuppliers = await apiFetch('/suppliers');
+        filterSuppliers();
+    } catch(e) {
+        tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: red;">Failed to load suppliers.</td></tr>`;
+    }
     
-    if (searchInput) searchInput.addEventListener('input', filterAndRender);
+    const searchInput = document.getElementById('supplier-search');
+    if (searchInput) searchInput.oninput = filterSuppliers;
     
     const form = document.getElementById('supplier-form');
     if (form) {
-        form.addEventListener('submit', (e) => {
+        form.onsubmit = async (e) => {
             e.preventDefault();
-            const name = document.getElementById('sup-name').value.trim();
-            const contact = document.getElementById('sup-contact').value.trim();
-            const email = document.getElementById('sup-email').value.trim();
-            const category = document.getElementById('sup-category').value.trim();
+            const Supplier_ID = editingSupplierId || Math.floor(Math.random() * 10000);
+            const Supplier_Name = document.getElementById('sup-name').value.trim();
+            const Contact_No = document.getElementById('sup-contact').value.trim();
+            const Email = document.getElementById('sup-email').value.trim();
+            const GST_Number = "GSTIN" + Math.floor(Math.random() * 10000); 
             
-            if (editingSupplierId) {
-                const index = dbState.suppliers.findIndex(s => s.id === editingSupplierId);
-                if (index !== -1) {
-                    dbState.suppliers[index] = {
-                        ...dbState.suppliers[index],
-                        name, contact, email, category
-                    };
-                    showToast(`Supplier ${editingSupplierId} updated!`);
+            const payload = { Supplier_ID, Supplier_Name, Contact_No, Address: Email, GST_Number };
+            
+            try {
+                if (editingSupplierId) {
+                    await apiFetch(`/suppliers/${editingSupplierId}`, {
+                        method: 'PUT',
+                        body: JSON.stringify(payload)
+                    });
+                    showToast(`Supplier updated!`);
+                } else {
+                    await apiFetch('/suppliers', {
+                        method: 'POST',
+                        body: JSON.stringify(payload)
+                    });
+                    showToast(`Supplier registered!`);
                 }
-            } else {
-                const nextNum = String(dbState.suppliers.length + 1).padStart(3, '0');
-                const newId = `SUP${nextNum}`;
-                dbState.suppliers.push({
-                    id: newId, name, contact, email, category
-                });
-                showToast(`Supplier ${newId} registered!`);
+                closeModal('supplier-modal');
+                form.reset();
+                editingSupplierId = null;
+                renderSuppliers();
+            } catch(err) {
+                console.error(err);
             }
-            
-            closeModal('supplier-modal');
-            form.reset();
-            editingSupplierId = null;
-            filterAndRender();
-        });
+        };
+    }
+}
+
+function filterSuppliers() {
+    const tableBody = document.getElementById('suppliers-table-body');
+    const searchInput = document.getElementById('supplier-search');
+    const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+    
+    const filtered = allSuppliers.filter(s => {
+        return s.Supplier_Name.toLowerCase().includes(query) || String(s.Supplier_ID).includes(query);
+    });
+    
+    if (filtered.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-secondary);">No suppliers found.</td></tr>`;
+        return;
     }
     
-    filterAndRender();
+    tableBody.innerHTML = filtered.map(s => {
+        return `
+            <tr>
+                <td><code>${s.Supplier_ID}</code></td>
+                <td><strong>${s.Supplier_Name}</strong></td>
+                <td>${s.Contact_No || 'N/A'}</td>
+                <td>${s.Address || 'N/A'}</td>
+                <td><span class="badge info">${s.Product_Count || 0} Products</span></td>
+                <td>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="icon-btn edit" onclick="triggerEditSupplier('${s.Supplier_ID}')" title="Edit Supplier">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                        </button>
+                        <button class="icon-btn delete" onclick="triggerDeleteSupplier('${s.Supplier_ID}')" title="Delete Supplier">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
 }
 
 window.triggerEditSupplier = function(supId) {
-    const s = dbState.suppliers.find(sup => sup.id === supId);
+    const s = allSuppliers.find(sup => sup.Supplier_ID == supId);
     if (!s) return;
-    
     editingSupplierId = supId;
     document.getElementById('supplier-modal-title').textContent = 'Edit Supplier Info';
-    document.getElementById('sup-name').value = s.name;
-    document.getElementById('sup-contact').value = s.contact;
-    document.getElementById('sup-email').value = s.email;
-    document.getElementById('sup-category').value = s.category || '';
-    
+    document.getElementById('sup-name').value = s.Supplier_Name;
+    document.getElementById('sup-contact').value = s.Contact_No;
+    document.getElementById('sup-email').value = s.Address;
     openModal('supplier-modal');
 };
 
-window.triggerDeleteSupplier = function(supId) {
-    if (confirm(`Delete supplier ${supId}? Products mapped to this supplier will be orphaned.`)) {
-        dbState.suppliers = dbState.suppliers.filter(s => s.id !== supId);
-        showToast(`Supplier ${supId} deleted.`, "warning");
-        renderSuppliers();
+window.triggerDeleteSupplier = async function(supId) {
+    if (confirm(`Delete supplier ${supId}?`)) {
+        try {
+            await apiFetch(`/suppliers/${supId}`, { method: 'DELETE' });
+            showToast(`Supplier deleted.`, "warning");
+            renderSuppliers();
+        } catch(e) {
+            console.error(e);
+        }
     }
 };
 
@@ -798,109 +736,121 @@ window.triggerAddSupplier = function() {
 // CUSTOMERS PAGE CRUD RENDERING
 // ==========================================
 let editingCustomerId = null;
+let allCustomers = [];
 
-function renderCustomers() {
+async function renderCustomers() {
     const tableBody = document.getElementById('customers-table-body');
-    const searchInput = document.getElementById('customer-search');
-    
     if (!tableBody) return;
+    tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center;">Loading...</td></tr>`;
     
-    const filterAndRender = () => {
-        const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-        
-        const filtered = dbState.customers.filter(c => {
-            return c.name.toLowerCase().includes(query) || c.id.toLowerCase().includes(query) || c.phone.includes(query);
-        });
-        
-        if (filtered.length === 0) {
-            tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-secondary);">No customers found.</td></tr>`;
-            return;
-        }
-        
-        tableBody.innerHTML = filtered.map(c => {
-            return `
-                <tr>
-                    <td><code>${c.id}</code></td>
-                    <td><strong>${c.name}</strong></td>
-                    <td>${c.phone}</td>
-                    <td>${c.email}</td>
-                    <td>${c.visits} visits</td>
-                    <td style="font-weight: 600; color: var(--primary);">₹${c.totalSpent.toFixed(2)}</td>
-                    <td>
-                        <div style="display: flex; gap: 8px;">
-                            <button class="icon-btn edit" onclick="triggerEditCustomer('${c.id}')" title="Edit Info">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                            </button>
-                            <button class="icon-btn delete" onclick="triggerDeleteCustomer('${c.id}')" title="Delete Profile">
-                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                            </button>
-                        </div>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-    };
+    try {
+        allCustomers = await apiFetch('/customers');
+        filterCustomers();
+    } catch(e) {
+        tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: red;">Failed to load customers.</td></tr>`;
+    }
     
-    if (searchInput) searchInput.addEventListener('input', filterAndRender);
+    const searchInput = document.getElementById('customer-search');
+    if (searchInput) searchInput.oninput = filterCustomers;
     
     const form = document.getElementById('customer-form');
     if (form) {
-        form.addEventListener('submit', (e) => {
+        form.onsubmit = async (e) => {
             e.preventDefault();
-            const name = document.getElementById('cust-name').value.trim();
-            const phone = document.getElementById('cust-phone').value.trim();
-            const email = document.getElementById('cust-email').value.trim();
+            const Customer_ID = editingCustomerId || Math.floor(Math.random() * 10000);
+            const Customer_Name = document.getElementById('cust-name').value.trim();
+            const Phone = document.getElementById('cust-phone').value.trim();
+            const Email = document.getElementById('cust-email').value.trim();
             
-            if (editingCustomerId) {
-                const index = dbState.customers.findIndex(c => c.id === editingCustomerId);
-                if (index !== -1) {
-                    dbState.customers[index] = {
-                        ...dbState.customers[index],
-                        name, phone, email
-                    };
-                    showToast(`Customer Profile ${editingCustomerId} updated!`);
+            const payload = { Customer_ID, Customer_Name, Phone, Email, Address: "N/A", Registration_Date: new Date().toISOString().split('T')[0], Loyalty_Points: 0 };
+            
+            try {
+                if (editingCustomerId) {
+                    await apiFetch(`/customers/${editingCustomerId}`, {
+                        method: 'PUT',
+                        body: JSON.stringify(payload)
+                    });
+                    showToast(`Customer updated!`);
+                } else {
+                    await apiFetch('/customers', {
+                        method: 'POST',
+                        body: JSON.stringify(payload)
+                    });
+                    showToast(`Customer registered!`);
                 }
-            } else {
-                const nextNum = String(dbState.customers.length + 1).padStart(3, '0');
-                const newId = `CUST${nextNum}`;
-                dbState.customers.push({
-                    id: newId, name, phone, email, visits: 0, totalSpent: 0.0
-                });
-                showToast(`New Customer ${newId} registered successfully!`);
+                closeModal('customer-modal');
+                form.reset();
+                editingCustomerId = null;
+                renderCustomers();
+            } catch(err) {
+                console.error(err);
             }
-            
-            closeModal('customer-modal');
-            form.reset();
-            editingCustomerId = null;
-            filterAndRender();
-        });
+        };
+    }
+}
+
+function filterCustomers() {
+    const tableBody = document.getElementById('customers-table-body');
+    const searchInput = document.getElementById('customer-search');
+    const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+    
+    const filtered = allCustomers.filter(c => {
+        return c.Customer_Name.toLowerCase().includes(query) || String(c.Customer_ID).includes(query);
+    });
+    
+    if (filtered.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-secondary);">No customers found.</td></tr>`;
+        return;
     }
     
-    filterAndRender();
+    tableBody.innerHTML = filtered.map(c => {
+        return `
+            <tr>
+                <td><code>${c.Customer_ID}</code></td>
+                <td><strong>${c.Customer_Name}</strong></td>
+                <td>${c.Phone}</td>
+                <td>${c.Email}</td>
+                <td>${c.Loyalty_Points} pts</td>
+                <td style="font-weight: 600; color: var(--primary);">Member</td>
+                <td>
+                    <div style="display: flex; gap: 8px;">
+                        <button class="icon-btn edit" onclick="triggerEditCustomer('${c.Customer_ID}')" title="Edit Info">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                            </svg>
+                        </button>
+                        <button class="icon-btn delete" onclick="triggerDeleteCustomer('${c.Customer_ID}')" title="Delete Profile">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
 }
 
 window.triggerEditCustomer = function(custId) {
-    const c = dbState.customers.find(cust => cust.id === custId);
+    const c = allCustomers.find(cust => cust.Customer_ID == custId);
     if (!c) return;
-    
     editingCustomerId = custId;
     document.getElementById('customer-modal-title').textContent = 'Edit Customer Profile';
-    document.getElementById('cust-name').value = c.name;
-    document.getElementById('cust-phone').value = c.phone;
-    document.getElementById('cust-email').value = c.email;
-    
+    document.getElementById('cust-name').value = c.Customer_Name;
+    document.getElementById('cust-phone').value = c.Phone;
+    document.getElementById('cust-email').value = c.Email;
     openModal('customer-modal');
 };
 
-window.triggerDeleteCustomer = function(custId) {
+window.triggerDeleteCustomer = async function(custId) {
     if (confirm(`Delete customer ${custId}?`)) {
-        dbState.customers = dbState.customers.filter(c => c.id !== custId);
-        showToast(`Customer ${custId} profile deleted.`, "warning");
-        renderCustomers();
+        try {
+            await apiFetch(`/customers/${custId}`, { method: 'DELETE' });
+            showToast(`Customer profile deleted.`, "warning");
+            renderCustomers();
+        } catch(e) {
+            console.error(e);
+        }
     }
 };
 
@@ -915,79 +865,91 @@ window.triggerAddCustomer = function() {
 // ==========================================
 // ORDERS / TRANSACTIONS MONITORING
 // ==========================================
-function renderOrders() {
+let allOrders = [];
+
+async function renderOrders() {
+    const tableBody = document.getElementById('orders-table-body');
+    if (!tableBody) return;
+    tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center;">Loading...</td></tr>`;
+    
+    try {
+        allOrders = await apiFetch('/orders');
+        filterOrders();
+    } catch(e) {
+        tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: red;">Failed to load orders.</td></tr>`;
+    }
+    
+    const searchInput = document.getElementById('order-search');
+    const statusFilter = document.getElementById('order-status-filter');
+    if (searchInput) searchInput.oninput = filterOrders;
+    if (statusFilter) statusFilter.onchange = filterOrders;
+}
+
+function filterOrders() {
     const tableBody = document.getElementById('orders-table-body');
     const searchInput = document.getElementById('order-search');
     const statusFilter = document.getElementById('order-status-filter');
     
-    if (!tableBody) return;
+    const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
+    const filterVal = statusFilter ? statusFilter.value : 'all';
     
-    const filterAndRender = () => {
-        const query = searchInput ? searchInput.value.toLowerCase().trim() : '';
-        const filterVal = statusFilter ? statusFilter.value : 'all';
-        
-        const filtered = dbState.orders.filter(o => {
-            const matchesQuery = o.customerName.toLowerCase().includes(query) || o.id.toLowerCase().includes(query);
-            const matchesStatus = filterVal === 'all' || o.status === filterVal;
-            return matchesQuery && matchesStatus;
-        });
-        
-        if (filtered.length === 0) {
-            tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-secondary);">No transactions matches this query.</td></tr>`;
-            return;
-        }
-        
-        tableBody.innerHTML = filtered.map(o => {
-            const statusClass = o.status === 'Delivered' ? 'success' : o.status === 'Shipped' ? 'info' : o.status === 'Cancelled' ? 'danger' : 'warning';
-            const payClass = o.paymentStatus === 'Paid' ? 'success' : 'danger';
-            
-            return `
-                <tr>
-                    <td><code>${o.id}</code></td>
-                    <td>${o.date}</td>
-                    <td><strong>${o.customerName}</strong></td>
-                    <td>${o.itemsCount} items</td>
-                    <td style="font-weight:600;">₹${o.total.toFixed(2)}</td>
-                    <td>
-                        <select class="form-control btn-sm" style="width: auto; padding: 4px 24px 4px 10px;" onchange="updateOrderStatus('${o.id}', this.value)">
-                            <option value="Pending" ${o.status === 'Pending' ? 'selected' : ''}>Pending</option>
-                            <option value="Shipped" ${o.status === 'Shipped' ? 'selected' : ''}>Shipped</option>
-                            <option value="Delivered" ${o.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
-                            <option value="Cancelled" ${o.status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
-                        </select>
-                    </td>
-                    <td>
-                        <button class="badge ${payClass}" onclick="toggleOrderPayment('${o.id}')" title="Click to toggle payment state">
-                            ${o.paymentStatus}
-                        </button>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-    };
+    const filtered = allOrders.filter(o => {
+        const matchesQuery = String(o.Customer_Name).toLowerCase().includes(query) || String(o.Order_ID).toLowerCase().includes(query);
+        const matchesStatus = filterVal === 'all' || o.Status === filterVal;
+        return matchesQuery && matchesStatus;
+    });
     
-    if (searchInput) searchInput.addEventListener('input', filterAndRender);
-    if (statusFilter) statusFilter.addEventListener('change', filterAndRender);
+    if (filtered.length === 0) {
+        tableBody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--text-secondary);">No transactions matches this query.</td></tr>`;
+        return;
+    }
     
-    filterAndRender();
+    tableBody.innerHTML = filtered.map(o => {
+        const statusClass = o.Status === 'Delivered' ? 'success' : o.Status === 'Shipped' ? 'info' : o.Status === 'Cancelled' ? 'danger' : 'warning';
+        return `
+            <tr>
+                <td><code>${o.Order_ID}</code></td>
+                <td>${new Date(o.Order_Date).toLocaleDateString() || o.Order_Date}</td>
+                <td><strong>${o.Customer_Name || o.Customer_ID}</strong></td>
+                <td>Items</td>
+                <td style="font-weight:600;">₹${parseFloat(o.Total_Amount).toFixed(2)}</td>
+                <td>
+                    <select class="form-control btn-sm" style="width: auto; padding: 4px 24px 4px 10px;" onchange="updateOrderStatus('${o.Order_ID}', this.value)">
+                        <option value="Pending" ${o.Status === 'Pending' ? 'selected' : ''}>Pending</option>
+                        <option value="Shipped" ${o.Status === 'Shipped' ? 'selected' : ''}>Shipped</option>
+                        <option value="Delivered" ${o.Status === 'Delivered' ? 'selected' : ''}>Delivered</option>
+                        <option value="Cancelled" ${o.Status === 'Cancelled' ? 'selected' : ''}>Cancelled</option>
+                    </select>
+                </td>
+                <td>
+                    <button class="badge success" onclick="viewOrder('${o.Order_ID}')" title="Click to view details">View</button>
+                </td>
+            </tr>
+        `;
+    }).join('');
 }
 
-window.updateOrderStatus = function(orderId, nextStatus) {
-    const order = dbState.orders.find(o => o.id === orderId);
-    if (order) {
-        order.status = nextStatus;
+window.updateOrderStatus = async function(orderId, nextStatus) {
+    try {
+        await apiFetch(`/orders/${orderId}/status`, {
+            method: 'PUT',
+            body: JSON.stringify({ Status: nextStatus })
+        });
         showToast(`Order ${orderId} marked as ${nextStatus}!`);
         renderOrders();
+    } catch(e) {
+        console.error(e);
     }
 };
 
-window.toggleOrderPayment = function(orderId) {
-    const order = dbState.orders.find(o => o.id === orderId);
-    if (order) {
-        const nextState = order.paymentStatus === 'Paid' ? 'Unpaid' : 'Paid';
-        order.paymentStatus = nextState;
-        showToast(`Payment of ${orderId} marked as ${nextState}.`);
-        renderOrders();
+window.viewOrder = async function(orderId) {
+    try {
+        const orderData = await apiFetch(`/orders/${orderId}`);
+        const items = orderData.items || [];
+        const itemText = items.map(i => `${i.Product_Name} (x${i.Quantity}) - ₹${i.Price}`).join('\\n');
+        alert(`Order ID: ${orderId}\\nCustomer ID: ${orderData.Customer_ID}\\nTotal: ₹${orderData.Total_Amount}\\nItems:\\n${itemText}`);
+    } catch(e) {
+        console.error(e);
     }
 };
 
@@ -995,282 +957,301 @@ window.toggleOrderPayment = function(orderId) {
 // INTERACTIVE POINT-OF-SALE (POS) BILLING
 // ==========================================
 let checkoutCart = [];
+let billingProducts = [];
+let billingCustomers = [];
 
-function renderBilling() {
+async function renderBilling() {
     const pGrid = document.getElementById('billing-products');
     const customerSelect = document.getElementById('bill-customer');
-    const cartTable = document.getElementById('cart-table-body');
-    const receiptPreview = document.getElementById('receipt-preview-content');
-    
     if (!pGrid) return;
     
-    // Populate customer dropdown list
-    if (customerSelect) {
-        customerSelect.innerHTML = `<option value="">Walk-in Customer</option>` + 
-            dbState.customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+    pGrid.innerHTML = `<div style="text-align:center; padding: 20px;">Loading Products...</div>`;
+    
+    try {
+        const [products, customers] = await Promise.all([
+            apiFetch('/products'),
+            apiFetch('/customers')
+        ]);
+        billingProducts = products;
+        billingCustomers = customers;
+        
+        if (customerSelect) {
+            customerSelect.innerHTML = `<option value="">Walk-in Customer</option>` + 
+                customers.map(c => `<option value="${c.Customer_ID}">${c.Customer_Name}</option>`).join('');
+        }
+        
+        drawProductsGrid();
+        updateCartUI();
+    } catch(e) {
+        pGrid.innerHTML = `<div style="text-align:center; padding: 20px; color:red;">Failed to load billing dependencies.</div>`;
+    }
+}
+
+function drawProductsGrid() {
+    const pGrid = document.getElementById('billing-products');
+    if (!pGrid) return;
+    
+    pGrid.innerHTML = billingProducts.map(p => {
+        const outStr = p.Stock === 0 ? 'out-of-stock' : '';
+        return `
+            <div class="billing-product-card ${outStr}" onclick="addToCart('${p.Product_ID}')">
+                <div>
+                    <div class="billing-product-name">${p.Product_Name}</div>
+                    <div class="billing-product-cat">${p.Category_Name || p.Category_ID}</div>
+                </div>
+                <div class="billing-product-footer">
+                    <div class="billing-product-price">₹${parseFloat(p.Price).toFixed(2)}</div>
+                    <div class="billing-product-stock">${p.Stock} left</div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+window.addToCart = function(productId) {
+    const prod = billingProducts.find(p => p.Product_ID == productId);
+    if (!prod || prod.Stock <= 0) {
+        showToast("Product is currently out of stock!", "danger");
+        return;
     }
     
-    // Draw product item grid
-    const drawProductsGrid = () => {
-        pGrid.innerHTML = dbState.products.map(p => {
-            const outStr = p.stock === 0 ? 'out-of-stock' : '';
-            return `
-                <div class="billing-product-card ${outStr}" onclick="addToCart('${p.id}')">
-                    <div>
-                        <div class="billing-product-name">${p.name}</div>
-                        <div class="billing-product-cat">${p.category}</div>
-                    </div>
-                    <div class="billing-product-footer">
-                        <div class="billing-product-price">₹${p.price.toFixed(2)}</div>
-                        <div class="billing-product-stock">${p.stock} left</div>
-                    </div>
-                </div>
-            `;
-        }).join('');
-    };
-    
-    window.addToCart = function(productId) {
-        const prod = dbState.products.find(p => p.id === productId);
-        if (!prod || prod.stock <= 0) {
-            showToast("Product is currently out of stock!", "danger");
+    const existing = checkoutCart.find(item => item.id == productId);
+    if (existing) {
+        if (existing.qty >= prod.Stock) {
+            showToast(`Cannot add more than ${prod.Stock} available units.`, "warning");
             return;
         }
-        
-        const existing = checkoutCart.find(item => item.id === productId);
-        if (existing) {
-            if (existing.qty >= prod.stock) {
-                showToast(`Cannot add more than ${prod.stock} available units.`, "warning");
-                return;
-            }
-            existing.qty++;
-        } else {
-            checkoutCart.push({
-                id: prod.id,
-                name: prod.name,
-                price: prod.price,
-                qty: 1,
-                maxStock: prod.stock
-            });
-        }
-        
-        showToast(`Added ${prod.name} to checkout basket.`);
-        updateCartUI();
-    };
+        existing.qty++;
+    } else {
+        checkoutCart.push({
+            id: prod.Product_ID,
+            name: prod.Product_Name,
+            price: parseFloat(prod.Price),
+            qty: 1,
+            maxStock: prod.Stock
+        });
+    }
     
-    window.adjustCartQty = function(productId, delta) {
-        const idx = checkoutCart.findIndex(item => item.id === productId);
-        if (idx === -1) return;
-        
-        const item = checkoutCart[idx];
-        const newQty = item.qty + delta;
-        
-        if (newQty <= 0) {
-            checkoutCart.splice(idx, 1);
-            showToast("Item removed from basket.");
-        } else if (newQty > item.maxStock) {
-            showToast(`Cannot exceed ${item.maxStock} units of available stock.`, "warning");
-        } else {
-            item.qty = newQty;
-        }
-        
-        updateCartUI();
-    };
+    showToast(`Added ${prod.Product_Name} to checkout basket.`);
+    updateCartUI();
+};
+
+window.adjustCartQty = function(productId, delta) {
+    const idx = checkoutCart.findIndex(item => item.id == productId);
+    if (idx === -1) return;
     
-    window.removeFromCart = function(productId) {
-        checkoutCart = checkoutCart.filter(item => item.id !== productId);
-        showToast("Item removed.");
-        updateCartUI();
-    };
+    const item = checkoutCart[idx];
+    const newQty = item.qty + delta;
     
-    const updateCartUI = () => {
-        if (!cartTable) return;
-        
-        if (checkoutCart.length === 0) {
-            cartTable.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 30px 0;">Cart is empty. Click products on the left to add them.</td></tr>`;
-            document.getElementById('bill-subtotal').textContent = '₹0.00';
-            document.getElementById('bill-tax').textContent = '₹0.00';
-            document.getElementById('bill-total').textContent = '₹0.00';
-            if (receiptPreview) receiptPreview.innerHTML = `<div style="text-align:center; padding-top:40px; color:var(--text-secondary);">Select products to compose a simulated receipt.</div>`;
-            return;
-        }
-        
-        // Render Cart items list
-        cartTable.innerHTML = checkoutCart.map(item => {
-            const rowTotal = item.price * item.qty;
-            return `
-                <tr>
-                    <td><strong>${item.name}</strong></td>
-                    <td>₹${item.price.toFixed(2)}</td>
-                    <td>
-                        <div style="display:flex; align-items:center; gap:8px;">
-                            <button class="icon-btn btn-sm" style="width:24px; height:24px;" onclick="adjustCartQty('${item.id}', -1)">-</button>
-                            <span><strong>${item.qty}</strong></span>
-                            <button class="icon-btn btn-sm" style="width:24px; height:24px;" onclick="adjustCartQty('${item.id}', 1)">+</button>
-                        </div>
-                    </td>
-                    <td>₹${rowTotal.toFixed(2)}</td>
-                    <td>
-                        <button class="icon-btn delete" onclick="removeFromCart('${item.id}')" style="width:28px; height:28px;">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7" />
-                            </svg>
-                        </button>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-        
-        // Financial calculations
-        const subtotal = checkoutCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-        const discountPercent = parseFloat(document.getElementById('bill-discount').value) || 0;
-        const discountAmt = subtotal * (discountPercent / 100);
-        
-        const taxableAmount = subtotal - discountAmt;
-        const taxRate = 0.08; // 8% standard GST/sales tax
-        const taxAmt = taxableAmount * taxRate;
-        const grandTotal = taxableAmount + taxAmt;
-        
-        document.getElementById('bill-subtotal').textContent = `₹${subtotal.toFixed(2)}`;
-        document.getElementById('bill-tax').textContent = `₹${taxAmt.toFixed(2)}`;
-        document.getElementById('bill-total').textContent = `₹${grandTotal.toFixed(2)}`;
-        
-        // Generate live invoice receipt text preview
-        const cId = customerSelect ? customerSelect.value : '';
-        const custObj = dbState.customers.find(c => c.id === cId);
-        const custName = custObj ? custObj.name : 'Walk-in Customer';
-        
-        const now = new Date();
-        const dateStr = now.toISOString().split('T')[0];
-        const timeStr = now.toTimeString().split(' ')[0];
-        
-        let receiptText = `
+    if (newQty <= 0) {
+        checkoutCart.splice(idx, 1);
+        showToast("Item removed from basket.");
+    } else if (newQty > item.maxStock) {
+        showToast(`Cannot exceed ${item.maxStock} units of available stock.`, "warning");
+    } else {
+        item.qty = newQty;
+    }
+    
+    updateCartUI();
+};
+
+window.removeFromCart = function(productId) {
+    checkoutCart = checkoutCart.filter(item => item.id != productId);
+    showToast("Item removed.");
+    updateCartUI();
+};
+
+function updateCartUI() {
+    const cartTable = document.getElementById('cart-table-body');
+    const receiptPreview = document.getElementById('receipt-preview-content');
+    if (!cartTable) return;
+    
+    if (checkoutCart.length === 0) {
+        cartTable.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 30px 0;">Cart is empty. Click products on the left to add them.</td></tr>`;
+        document.getElementById('bill-subtotal').textContent = '₹0.00';
+        document.getElementById('bill-tax').textContent = '₹0.00';
+        document.getElementById('bill-total').textContent = '₹0.00';
+        if (receiptPreview) receiptPreview.innerHTML = `<div style="text-align:center; padding-top:40px; color:var(--text-secondary);">Select products to compose a simulated receipt.</div>`;
+        return;
+    }
+    
+    cartTable.innerHTML = checkoutCart.map(item => {
+        const rowTotal = item.price * item.qty;
+        return `
+            <tr>
+                <td><strong>${item.name}</strong></td>
+                <td>₹${item.price.toFixed(2)}</td>
+                <td>
+                    <div style="display:flex; align-items:center; gap:8px;">
+                        <button class="icon-btn btn-sm" style="width:24px; height:24px;" onclick="adjustCartQty('${item.id}', -1)">-</button>
+                        <span><strong>${item.qty}</strong></span>
+                        <button class="icon-btn btn-sm" style="width:24px; height:24px;" onclick="adjustCartQty('${item.id}', 1)">+</button>
+                    </div>
+                </td>
+                <td>₹${rowTotal.toFixed(2)}</td>
+                <td>
+                    <button class="icon-btn delete" onclick="removeFromCart('${item.id}')" style="width:28px; height:28px;">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7" />
+                        </svg>
+                    </button>
+                </td>
+            </tr>
+        `;
+    }).join('');
+    
+    const subtotal = checkoutCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+    const discEl = document.getElementById('bill-discount');
+    const discountPercent = discEl ? (parseFloat(discEl.value) || 0) : 0;
+    const discountAmt = subtotal * (discountPercent / 100);
+    
+    const taxableAmount = subtotal - discountAmt;
+    const taxRate = 0.08;
+    const taxAmt = taxableAmount * taxRate;
+    const grandTotal = taxableAmount + taxAmt;
+    
+    document.getElementById('bill-subtotal').textContent = `₹${subtotal.toFixed(2)}`;
+    document.getElementById('bill-tax').textContent = `₹${taxAmt.toFixed(2)}`;
+    document.getElementById('bill-total').textContent = `₹${grandTotal.toFixed(2)}`;
+    
+    const customerSelect = document.getElementById('bill-customer');
+    const cId = customerSelect ? customerSelect.value : '';
+    const custObj = billingCustomers.find(c => c.Customer_ID == cId);
+    const custName = custObj ? custObj.Customer_Name : 'Walk-in Customer';
+    
+    const now = new Date();
+    const dateStr = now.toISOString().split('T')[0];
+    const timeStr = now.toTimeString().split(' ')[0];
+    
+    let receiptText = `
 <div class="receipt-header">
-    <div class="receipt-title">FRESHMART GROCERS</div>
-    <div>Smart Grocery Management Made Simple</div>
-    <div>2nd Semester DBMS Prototype Terminal</div>
+<div class="receipt-title">FRESHMART GROCERS</div>
+<div>Smart Grocery Management Made Simple</div>
 </div>
 <div class="receipt-divider"></div>
-<div class="receipt-row"><span>Bill No: TXN-${now.getTime().toString().slice(-6)}</span> <span>Date: ${dateStr}</span></div>
-<div class="receipt-row"><span>Operator: Admin</span> <span>Time: ${timeStr}</span></div>
+<div class="receipt-row"><span>Date: ${dateStr}</span></div>
+<div class="receipt-row"><span>Time: ${timeStr}</span></div>
 <div class="receipt-row"><span>Customer: ${custName}</span></div>
 <div class="receipt-divider"></div>
 <div class="receipt-row" style="font-weight:bold;">
-    <span style="width: 50%;">ITEM</span>
-    <span style="width: 15%; text-align:right;">QTY</span>
-    <span style="width: 15%; text-align:right;">RATE</span>
-    <span style="width: 20%; text-align:right;">TOTAL</span>
+<span style="width: 50%;">ITEM</span>
+<span style="width: 15%; text-align:right;">QTY</span>
+<span style="width: 15%; text-align:right;">RATE</span>
+<span style="width: 20%; text-align:right;">TOTAL</span>
 </div>
 <div class="receipt-divider"></div>
 `;
 
-        checkoutCart.forEach(item => {
-            receiptText += `
-<div class="receipt-row">
-    <span style="width: 50%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.name}</span>
-    <span style="width: 15%; text-align:right;">x${item.qty}</span>
-    <span style="width: 15%; text-align:right;">${item.price.toFixed(2)}</span>
-    <span style="width: 20%; text-align:right;">${(item.price * item.qty).toFixed(2)}</span>
-</div>`;
-        });
-        
+    checkoutCart.forEach(item => {
         receiptText += `
+<div class="receipt-row">
+<span style="width: 50%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${item.name}</span>
+<span style="width: 15%; text-align:right;">x${item.qty}</span>
+<span style="width: 15%; text-align:right;">${item.price.toFixed(2)}</span>
+<span style="width: 20%; text-align:right;">${(item.price * item.qty).toFixed(2)}</span>
+</div>`;
+    });
+    
+    receiptText += `
 <div class="receipt-divider"></div>
 <div class="receipt-row"><span>Subtotal:</span> <span>₹${subtotal.toFixed(2)}</span></div>
 <div class="receipt-row"><span>Discount (${discountPercent}%):</span> <span>-₹${discountAmt.toFixed(2)}</span></div>
-<div class="receipt-row"><span>GST/Sales Tax (8%):</span> <span>₹${taxAmt.toFixed(2)}</span></div>
+<div class="receipt-row"><span>Tax (8%):</span> <span>₹${taxAmt.toFixed(2)}</span></div>
 <div class="receipt-divider"></div>
 <div class="receipt-row" style="font-weight:bold; font-size:1.0rem; color:var(--primary);">
-    <span>GRAND TOTAL:</span> <span>₹${grandTotal.toFixed(2)}</span>
+<span>GRAND TOTAL:</span> <span>₹${grandTotal.toFixed(2)}</span>
 </div>
 <div class="receipt-divider"></div>
 <div style="text-align:center; font-style:italic; margin-top:10px;">
-    Thank you for shopping at FreshMart!
-    DBMS Transaction Simulation Complete
+Thank you for shopping at FreshMart!
 </div>
 `;
-        if (receiptPreview) {
-            receiptPreview.innerHTML = receiptText;
-        }
-    };
-    
-    // Bind discount change listener
-    const discInput = document.getElementById('bill-discount');
-    if (discInput) {
-        discInput.addEventListener('input', updateCartUI);
+    if (receiptPreview) {
+        receiptPreview.innerHTML = receiptText;
+    }
+}
+
+const discInput = document.getElementById('bill-discount');
+if (discInput) discInput.addEventListener('input', updateCartUI);
+const customerSelect = document.getElementById('bill-customer');
+if (customerSelect) customerSelect.addEventListener('change', updateCartUI);
+
+window.processCheckout = async function() {
+    if (checkoutCart.length === 0) {
+        showToast("No items in basket to checkout.", "warning");
+        return;
     }
     
-    // Bind Customer dropdown change
-    if (customerSelect) {
-        customerSelect.addEventListener('change', updateCartUI);
-    }
-    
-    // Complete Checkout Action
-    window.processCheckout = function() {
-        if (checkoutCart.length === 0) {
-            showToast("No items in basket to checkout.", "warning");
+    for (const item of checkoutCart) {
+        const p = billingProducts.find(prod => prod.Product_ID == item.id);
+        if (!p) continue;
+        if (p.Stock < item.qty) {
+            showToast(`Insufficient stock for ${p.Product_Name}! Only ${p.Stock} left.`, "danger");
             return;
         }
+    }
+    
+    const customerSelect = document.getElementById('bill-customer');
+    const cId = customerSelect ? customerSelect.value : null;
+    
+    const subtotal = checkoutCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+    const discEl = document.getElementById('bill-discount');
+    const discountPercent = discEl ? parseFloat(discEl.value) || 0 : 0;
+    const discountAmt = subtotal * (discountPercent / 100);
+    const taxableAmount = subtotal - discountAmt;
+    const grandTotal = taxableAmount * 1.08;
+    
+    const Order_ID = Math.floor(Math.random() * 1000000);
+    const Payment_ID = Math.floor(Math.random() * 1000000);
+    
+    const payload = {
+        Order_ID: Order_ID,
+        Order_Date: new Date().toISOString().split('T')[0],
+        Total_Amount: grandTotal,
+        Status: 'Delivered',
+        Discount: discountAmt,
+        Customer_ID: cId || 1, 
+        Agent_ID: 1, 
+        Payment: {
+            Payment_ID: Payment_ID,
+            Amount: grandTotal,
+            Payment_Mode: 'Cash',
+            Payment_Status: 'Completed',
+            Payment_Date: new Date().toISOString().split('T')[0]
+        },
+        Items: checkoutCart.map(i => ({
+            Product_ID: i.id,
+            Quantity: i.qty,
+            Price: i.price
+        }))
+    };
+    
+    try {
+        await apiFetch('/orders', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
         
-        // 1. Verify and deduct stock
         for (const item of checkoutCart) {
-            const p = dbState.products.find(prod => prod.id === item.id);
-            if (!p) continue;
-            
-            if (p.stock < item.qty) {
-                showToast(`Insufficient stock for ${p.name}! Only ${p.stock} left.`, "danger");
-                return;
+            const p = billingProducts.find(prod => prod.Product_ID == item.id);
+            if (p) {
+                p.Stock -= item.qty;
+                await apiFetch(`/inventory/${p.Product_ID}/stock`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ Stock: p.Stock })
+                });
             }
         }
         
-        // 2. Process stock deduction
-        checkoutCart.forEach(item => {
-            const p = dbState.products.find(prod => prod.id === item.id);
-            if (p) p.stock -= item.qty;
-        });
-        
-        // 3. Update customer loyalty profile metrics
-        const cId = customerSelect.value;
-        const custObj = dbState.customers.find(c => c.id === cId);
-        const customerName = custObj ? custObj.name : 'Walk-in Customer';
-        
-        const subtotal = checkoutCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
-        const discountPercent = parseFloat(document.getElementById('bill-discount').value) || 0;
-        const discountAmt = subtotal * (discountPercent / 100);
-        const taxableAmount = subtotal - discountAmt;
-        const grandTotal = taxableAmount * (1 + 0.08);
-        
-        if (custObj) {
-            custObj.visits++;
-            custObj.totalSpent += grandTotal;
-        }
-        
-        // 4. Create new Order transaction
-        const nextNum = String(dbState.orders.length + 1).padStart(3, '0');
-        const newOrderId = `ORD${nextNum}`;
-        const todayStr = new Date().toISOString().split('T')[0];
-        
-        dbState.orders.push({
-            id: newOrderId,
-            customerName: customerName,
-            date: todayStr,
-            total: grandTotal,
-            itemsCount: checkoutCart.reduce((sum, item) => sum + item.qty, 0),
-            status: "Delivered",
-            paymentStatus: "Paid"
-        });
-        
-        // Show success animation and reset POS
-        showToast(`Transaction ${newOrderId} generated! Invoice printed.`, "success");
+        showToast(`Transaction successful! Order ID: ${Order_ID}`, "success");
         
         checkoutCart = [];
-        if (discInput) discInput.value = 0;
+        if (discEl) discEl.value = 0;
         if (customerSelect) customerSelect.value = '';
         
         drawProductsGrid();
         updateCartUI();
-    };
-    
-    // Run initial drawings
-    drawProductsGrid();
-    updateCartUI();
-}
+    } catch(err) {
+        console.error("Checkout failed", err);
+    }
+};
