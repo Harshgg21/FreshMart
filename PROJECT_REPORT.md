@@ -102,7 +102,7 @@
 
 8. ## SQL Implementation
    ### 8.1 DDL Summary
-   The Data Definition Language implementation established the 8 base tables with strict integrity constraints (`NOT NULL`, `DEFAULT`, `FOREIGN KEY` cascades). Additionally, views such as `vw_LowStockProducts` and `vw_OrderSummary` were created to abstract complex joins for the application layer. Indexes were applied to frequently searched columns like `PRODUCT(Product_Name)` and `CUSTOMER(Email)` to improve query performance.
+   The Data Definition Language implementation established the 9 base tables with strict integrity constraints (`NOT NULL`, `DEFAULT`, `FOREIGN KEY` constraints including `ON DELETE SET NULL` for robust customer deletion). Additionally, views such as `vw_LowStockProducts` and `vw_OrderSummary` were created to abstract complex joins for the application layer. Indexes were applied to frequently searched columns like `PRODUCT(Product_Name)` and `CUSTOMER(Email)` to improve query performance.
 
    ### 8.2 DML Summary
    Data Manipulation Language was heavily utilized to populate the database with over 100 realistic records. The backend application uses parameterized `INSERT`, `UPDATE`, and `DELETE` queries dynamically to manage inventory levels, register new customers, and log sales transactions.
@@ -133,6 +133,8 @@
     - **Billing POS:** An interactive grid where cashiers can click products to add to a cart, calculate taxes, apply discounts, and generate a printable receipt. Submitting the cart triggers the backend transaction.
     - **Inventory:** A dedicated view for stock monitoring allowing quick +/- adjustments and highlighting items requiring reorder.
     - **Management Pages:** Dedicated CRUD views (Products, Customers, Suppliers, Orders) presenting data in clean data tables with Edit and Delete modals.
+    - **Advanced Checkout (Auto-Creation):** The Billing POS automatically looks up customers by Email and dynamically registers walk-in customers if their email is not found during the transaction.
+    - **Dynamic Data Visualization:** The Dashboard utilizes real-time javascript aggregation mapping the `ORDERS` array by month to render the Monthly Sales Projections chart.
 
 11. ## Challenges and Solutions
     - **Challenge 1: Transaction Integrity during Checkout**

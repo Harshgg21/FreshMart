@@ -90,7 +90,7 @@ Before starting the backend, it needs to know your database password.
    DB_USER=root
    DB_PASS=secretpassword
    DB_NAME=FreshMart
-   PORT=3000
+   PORT=3001
    ```
 4. Save the file.
 
@@ -108,7 +108,7 @@ Before starting the backend, it needs to know your database password.
    npm run dev
    ```
    *(Alternatively, use `npm start`)*
-4. You should see `FreshMart server running on port 3000` and `Connected to MySQL database` printed in the terminal. Keep this terminal open!
+4. You should see `FreshMart server running on port 3001` and `Connected to MySQL database` printed in the terminal. Keep this terminal open!
 
 ### Step 4: Launch the Frontend App
 1. With the backend running, open your file explorer and navigate to the main `FreshMart` project folder.

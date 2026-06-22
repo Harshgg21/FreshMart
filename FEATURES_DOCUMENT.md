@@ -50,7 +50,7 @@ FreshMart utilizes a modernized **stateless REST API architecture** to manage da
 - **Action**: Selecting customer, composing basket, calculating pricing metrics, checking stock availability, generating custom printable invoice.
 - **Workflow**:
   1. The page loads and fetches products and customers from the database.
-  2. Select a customer from the dropdown loyalty list.
+  2. Search for a customer using their Email. If the email doesn't exist, the system will prompt you for their name and seamlessly auto-create the customer profile in the background.
   3. Click product cards in the left selection grid to add them to the checkout basket.
   4. Cart quantities can be adjusted inside the basket list (frontend only).
   5. The **Live Invoice Receipt** console dynamically updates to print an itemized print-ready text copy.

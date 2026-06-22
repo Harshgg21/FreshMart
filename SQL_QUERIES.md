@@ -103,7 +103,7 @@ CREATE TABLE ORDERS (
     Discount     DECIMAL(5,2)   DEFAULT 0.00,
     Customer_ID  INT,
     Agent_ID     INT,
-    FOREIGN KEY (Customer_ID) REFERENCES CUSTOMER(Customer_ID),
+    FOREIGN KEY (Customer_ID) REFERENCES CUSTOMER(Customer_ID) ON DELETE SET NULL,
     FOREIGN KEY (Agent_ID)    REFERENCES DELIVERY_AGENT(Agent_ID)
 );
 ```
