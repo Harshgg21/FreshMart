@@ -9,13 +9,13 @@ USE FreshMart;
 -- SECTION 2: CREATE TABLES
 -- ============================================
 CREATE TABLE CATEGORY (
-    Category_ID   INT          PRIMARY KEY,
+    Category_ID   INT AUTO_INCREMENT PRIMARY KEY,
     Category_Name VARCHAR(100) NOT NULL,
     Description   VARCHAR(255)
 );
 
 CREATE TABLE SUPPLIER (
-    Supplier_ID   INT          PRIMARY KEY,
+    Supplier_ID   INT AUTO_INCREMENT PRIMARY KEY,
     Supplier_Name VARCHAR(100) NOT NULL,
     Contact_No    VARCHAR(15),
     Address       VARCHAR(255),
@@ -23,7 +23,7 @@ CREATE TABLE SUPPLIER (
 );
 
 CREATE TABLE PRODUCT (
-    Product_ID   INT            PRIMARY KEY,
+    Product_ID   INT AUTO_INCREMENT PRIMARY KEY,
     Product_Name VARCHAR(100)   NOT NULL,
     Price        DECIMAL(10,2),
     Stock        INT            DEFAULT 0,
@@ -34,7 +34,7 @@ CREATE TABLE PRODUCT (
 );
 
 CREATE TABLE CUSTOMER (
-    Customer_ID       INT          PRIMARY KEY,
+    Customer_ID       INT AUTO_INCREMENT PRIMARY KEY,
     Customer_Name     VARCHAR(100) NOT NULL,
     Email             VARCHAR(100) UNIQUE,
     Phone             VARCHAR(15),
@@ -44,26 +44,26 @@ CREATE TABLE CUSTOMER (
 );
 
 CREATE TABLE DELIVERY_AGENT (
-    Agent_ID   INT          PRIMARY KEY,
+    Agent_ID   INT AUTO_INCREMENT PRIMARY KEY,
     Agent_Name VARCHAR(100) NOT NULL,
     Phone      VARCHAR(15),
     Vehicle_No VARCHAR(20)
 );
 
 CREATE TABLE ORDERS (
-    Order_ID     INT            PRIMARY KEY,
+    Order_ID     INT AUTO_INCREMENT PRIMARY KEY,
     Order_Date   DATE,
     Total_Amount DECIMAL(10,2),
     Status       VARCHAR(30),
     Discount     DECIMAL(5,2)   DEFAULT 0.00,
     Customer_ID  INT,
     Agent_ID     INT,
-    FOREIGN KEY (Customer_ID) REFERENCES CUSTOMER(Customer_ID),
+    FOREIGN KEY (Customer_ID) REFERENCES CUSTOMER(Customer_ID) ON DELETE SET NULL,
     FOREIGN KEY (Agent_ID)    REFERENCES DELIVERY_AGENT(Agent_ID)
 );
 
 CREATE TABLE PAYMENT (
-    Payment_ID     INT            PRIMARY KEY,
+    Payment_ID     INT AUTO_INCREMENT PRIMARY KEY,
     Amount         DECIMAL(10,2),
     Payment_Mode   VARCHAR(30),
     Payment_Status VARCHAR(30),
@@ -81,6 +81,33 @@ CREATE TABLE ORDER_ITEM (
     FOREIGN KEY (Order_ID)   REFERENCES ORDERS(Order_ID),
     FOREIGN KEY (Product_ID) REFERENCES PRODUCT(Product_ID)
 );
+
+CREATE TABLE ORDER_AUDIT (
+    Audit_ID   INT AUTO_INCREMENT PRIMARY KEY,
+    Order_ID   INT,
+    Old_Status VARCHAR(30),
+    New_Status VARCHAR(30),
+    Changed_At TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (Order_ID) REFERENCES ORDERS(Order_ID)
+);
+
+-- ============================================
+-- SECTION 2.5: ALTER OPERATIONS & TRIGGERS
+-- ============================================
+ALTER TABLE CUSTOMER ADD COLUMN Loyalty_Tier VARCHAR(20) DEFAULT 'Standard';
+ALTER TABLE PRODUCT ADD CONSTRAINT chk_stock_positive CHECK (Stock >= 0);
+
+DELIMITER $$
+CREATE TRIGGER trg_OrderStatusChange 
+AFTER UPDATE ON ORDERS 
+FOR EACH ROW 
+BEGIN 
+    IF OLD.Status != NEW.Status THEN 
+        INSERT INTO ORDER_AUDIT (Order_ID, Old_Status, New_Status) 
+        VALUES (OLD.Order_ID, OLD.Status, NEW.Status); 
+    END IF; 
+END$$
+DELIMITER ;
 
 -- ============================================
 -- SECTION 3: INSERT DATA (100+ records)

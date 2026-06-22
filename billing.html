@@ -164,10 +164,11 @@
                             </h3>
                             
                             <div class="form-group">
-                                <label for="bill-customer">Select Customer (Loyalty Mapping)</label>
-                                <select id="bill-customer" class="form-control">
+                                <label for="bill-customer-search">Select Customer (Search by Email/Name)</label>
+                                <input type="text" id="bill-customer-search" class="form-control" list="customer-list" placeholder="Search by email or name..." autocomplete="off">
+                                <datalist id="customer-list">
                                     <!-- Populated Dynamically in script.js -->
-                                </select>
+                                </datalist>
                             </div>
                             
                             <div class="table-responsive" style="max-height: 240px;">

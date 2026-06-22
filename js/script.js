@@ -1,5 +1,5 @@
 // FreshMart - Core Simulation Engine with Real API Backend
-const API_BASE = 'http://localhost:3000/api';
+const API_BASE = 'http://localhost:3001/api';
 
 // ============================================================
 // THEME TOGGLE SYSTEM
@@ -309,6 +309,40 @@ async function renderDashboard() {
             }).join('');
         }
         
+        const chartContainer = document.getElementById('sales-bar-chart');
+        if (chartContainer) {
+            const monthlySales = {};
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+            
+            const today = new Date();
+            for (let i = 5; i >= 0; i--) {
+                const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+                monthlySales[`${months[d.getMonth()]} ${d.getFullYear()}`] = 0;
+            }
+            
+            orders.forEach(o => {
+                if (o.Status === 'Cancelled') return;
+                const d = new Date(o.Order_Date);
+                const key = `${months[d.getMonth()]} ${d.getFullYear()}`;
+                if (monthlySales[key] !== undefined) {
+                    monthlySales[key] += parseFloat(o.Total_Amount || 0);
+                }
+            });
+            
+            const maxSales = Math.max(...Object.values(monthlySales), 100);
+            
+            chartContainer.innerHTML = Object.entries(monthlySales).map(([month, total]) => {
+                const heightPercent = Math.max((total / maxSales) * 100, 5);
+                return `
+                    <div class="chart-bar-wrapper">
+                        <div class="chart-value">₹${total.toFixed(0)}</div>
+                        <div class="chart-bar" style="height: ${heightPercent}%;"></div>
+                        <div class="chart-label">${month.split(' ')[0]}</div>
+                    </div>
+                `;
+            }).join('');
+        }
+        
         const donutCircle = document.getElementById('donut-circle-progress');
         const donutPercentage = document.getElementById('donut-percentage');
         if (donutCircle && donutPercentage) {
@@ -369,14 +403,13 @@ async function renderProducts() {
     if (form) {
         form.onsubmit = async (e) => {
             e.preventDefault();
-            const Product_ID = editingProductId || Math.floor(Math.random() * 10000);
             const Product_Name = document.getElementById('prod-name').value.trim();
-            const Category_ID = document.getElementById('prod-category').value;
             const Price = parseFloat(document.getElementById('prod-price').value);
             const Stock = parseInt(document.getElementById('prod-stock').value);
-            const Supplier_ID = document.getElementById('prod-supplier').value;
+            const Category_ID = parseInt(document.getElementById('prod-category').value);
+            const Supplier_ID = parseInt(document.getElementById('prod-supplier').value);
             
-            const payload = { Product_ID, Product_Name, Price, Stock, Category_ID, Supplier_ID };
+            const payload = { Product_Name, Price, Stock, Category_ID, Supplier_ID };
             
             try {
                 if (editingProductId) {
@@ -627,13 +660,12 @@ async function renderSuppliers() {
     if (form) {
         form.onsubmit = async (e) => {
             e.preventDefault();
-            const Supplier_ID = editingSupplierId || Math.floor(Math.random() * 10000);
             const Supplier_Name = document.getElementById('sup-name').value.trim();
             const Contact_No = document.getElementById('sup-contact').value.trim();
             const Email = document.getElementById('sup-email').value.trim();
             const GST_Number = "GSTIN" + Math.floor(Math.random() * 10000); 
             
-            const payload = { Supplier_ID, Supplier_Name, Contact_No, Address: Email, GST_Number };
+            const payload = { Supplier_Name, Contact_No, Address: Email, GST_Number };
             
             try {
                 if (editingSupplierId) {
@@ -757,12 +789,11 @@ async function renderCustomers() {
     if (form) {
         form.onsubmit = async (e) => {
             e.preventDefault();
-            const Customer_ID = editingCustomerId || Math.floor(Math.random() * 10000);
             const Customer_Name = document.getElementById('cust-name').value.trim();
             const Phone = document.getElementById('cust-phone').value.trim();
             const Email = document.getElementById('cust-email').value.trim();
             
-            const payload = { Customer_ID, Customer_Name, Phone, Email, Address: "N/A", Registration_Date: new Date().toISOString().split('T')[0], Loyalty_Points: 0 };
+            const payload = { Customer_Name, Phone, Email, Address: "N/A", Registration_Date: new Date().toISOString().split('T')[0], Loyalty_Points: 0 };
             
             try {
                 if (editingCustomerId) {
@@ -910,7 +941,7 @@ function filterOrders() {
             <tr>
                 <td><code>${o.Order_ID}</code></td>
                 <td>${new Date(o.Order_Date).toLocaleDateString() || o.Order_Date}</td>
-                <td><strong>${o.Customer_Name || o.Customer_ID}</strong></td>
+                <td><strong>${o.Customer_Name || o.Customer_ID || 'Walk-in Customer'}</strong></td>
                 <td>Items</td>
                 <td style="font-weight:600;">₹${parseFloat(o.Total_Amount).toFixed(2)}</td>
                 <td>
@@ -962,7 +993,7 @@ let billingCustomers = [];
 
 async function renderBilling() {
     const pGrid = document.getElementById('billing-products');
-    const customerSelect = document.getElementById('bill-customer');
+    const customerList = document.getElementById('customer-list');
     if (!pGrid) return;
     
     pGrid.innerHTML = `<div style="text-align:center; padding: 20px;">Loading Products...</div>`;
@@ -975,9 +1006,12 @@ async function renderBilling() {
         billingProducts = products;
         billingCustomers = customers;
         
-        if (customerSelect) {
-            customerSelect.innerHTML = `<option value="">Walk-in Customer</option>` + 
-                customers.map(c => `<option value="${c.Customer_ID}">${c.Customer_Name}</option>`).join('');
+        if (customerList) {
+            customerList.innerHTML = `<option value="Walk-in Customer">` + 
+                customers.map(c => {
+                    const searchVal = c.Email ? c.Email : c.Customer_Name;
+                    return `<option value="${searchVal}">${c.Customer_Name}</option>`;
+                }).join('');
         }
         
         drawProductsGrid();
@@ -1114,10 +1148,16 @@ function updateCartUI() {
     document.getElementById('bill-tax').textContent = `₹${taxAmt.toFixed(2)}`;
     document.getElementById('bill-total').textContent = `₹${grandTotal.toFixed(2)}`;
     
-    const customerSelect = document.getElementById('bill-customer');
-    const cId = customerSelect ? customerSelect.value : '';
-    const custObj = billingCustomers.find(c => c.Customer_ID == cId);
-    const custName = custObj ? custObj.Customer_Name : 'Walk-in Customer';
+    const customerSearch = document.getElementById('bill-customer-search');
+    let custName = 'Walk-in Customer';
+    if (customerSearch && customerSearch.value && customerSearch.value.trim() !== '' && customerSearch.value !== 'Walk-in Customer') {
+        const inputVal = customerSearch.value.trim();
+        const custObj = billingCustomers.find(c => 
+            (c.Email && c.Email.toLowerCase() === inputVal.toLowerCase()) || 
+            (c.Customer_Name && c.Customer_Name.toLowerCase() === inputVal.toLowerCase())
+        );
+        custName = custObj ? custObj.Customer_Name : 'New Customer (Pending)';
+    }
     
     const now = new Date();
     const dateStr = now.toISOString().split('T')[0];
@@ -1173,8 +1213,8 @@ Thank you for shopping at FreshMart!
 
 const discInput = document.getElementById('bill-discount');
 if (discInput) discInput.addEventListener('input', updateCartUI);
-const customerSelect = document.getElementById('bill-customer');
-if (customerSelect) customerSelect.addEventListener('change', updateCartUI);
+const customerSearch = document.getElementById('bill-customer-search');
+if (customerSearch) customerSearch.addEventListener('input', updateCartUI);
 
 window.processCheckout = async function() {
     if (checkoutCart.length === 0) {
@@ -1191,8 +1231,39 @@ window.processCheckout = async function() {
         }
     }
     
-    const customerSelect = document.getElementById('bill-customer');
-    const cId = customerSelect ? customerSelect.value : null;
+    const customerSearch = document.getElementById('bill-customer-search');
+    let cId = null;
+    if (customerSearch && customerSearch.value) {
+        const inputVal = customerSearch.value.trim();
+        const custObj = billingCustomers.find(c => 
+            (c.Email && c.Email.toLowerCase() === inputVal.toLowerCase()) || 
+            (c.Customer_Name && c.Customer_Name.toLowerCase() === inputVal.toLowerCase())
+        );
+        if (custObj) {
+            cId = custObj.Customer_ID;
+        } else if (inputVal !== '' && inputVal.toLowerCase() !== 'walk-in customer') {
+            let providedName = window.prompt(`New customer detected!\nPlease enter the name for "${inputVal}":`);
+            if (providedName === null || providedName.trim() === '') {
+                showToast("Checkout cancelled. A name is required to register a new customer.", "warning");
+                return;
+            }
+            providedName = providedName.trim();
+            const isEmail = inputVal.includes('@');
+            const newEmail = isEmail ? inputVal : '';
+            try {
+                const newCust = await apiFetch('/customers', {
+                    method: 'POST',
+                    body: JSON.stringify({ Customer_Name: providedName, Phone: '', Email: newEmail, Address: 'Walk-in', Registration_Date: new Date().toISOString().split('T')[0], Loyalty_Points: 0 })
+                });
+                if (newCust && newCust.Customer_ID) {
+                    cId = newCust.Customer_ID;
+                    billingCustomers.push({ Customer_ID: cId, Customer_Name: providedName, Email: newEmail });
+                }
+            } catch (err) {
+                console.error("Failed to auto-create customer", err);
+            }
+        }
+    }
     
     const subtotal = checkoutCart.reduce((sum, item) => sum + (item.price * item.qty), 0);
     const discEl = document.getElementById('bill-discount');
@@ -1201,19 +1272,14 @@ window.processCheckout = async function() {
     const taxableAmount = subtotal - discountAmt;
     const grandTotal = taxableAmount * 1.08;
     
-    const Order_ID = Math.floor(Math.random() * 1000000);
-    const Payment_ID = Math.floor(Math.random() * 1000000);
-    
     const payload = {
-        Order_ID: Order_ID,
         Order_Date: new Date().toISOString().split('T')[0],
         Total_Amount: grandTotal,
         Status: 'Delivered',
         Discount: discountAmt,
-        Customer_ID: cId || 1, 
+        Customer_ID: cId || null, 
         Agent_ID: 1, 
         Payment: {
-            Payment_ID: Payment_ID,
             Amount: grandTotal,
             Payment_Mode: 'Cash',
             Payment_Status: 'Completed',
@@ -1227,23 +1293,21 @@ window.processCheckout = async function() {
     };
     
     try {
-        await apiFetch('/orders', {
+        const result = await apiFetch('/orders', {
             method: 'POST',
             body: JSON.stringify(payload)
         });
         
+        // Stock deduction is now handled natively via the backend SQL transaction
+        // Update local state simply for UX without needing new PUT calls
         for (const item of checkoutCart) {
             const p = billingProducts.find(prod => prod.Product_ID == item.id);
             if (p) {
                 p.Stock -= item.qty;
-                await apiFetch(`/inventory/${p.Product_ID}/stock`, {
-                    method: 'PUT',
-                    body: JSON.stringify({ Stock: p.Stock })
-                });
             }
         }
         
-        showToast(`Transaction successful! Order ID: ${Order_ID}`, "success");
+        showToast(`Transaction successful! Order ID: ${result.Order_ID}`, "success");
         
         checkoutCart = [];
         if (discEl) discEl.value = 0;

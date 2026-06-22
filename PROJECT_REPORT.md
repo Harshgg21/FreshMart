@@ -43,11 +43,12 @@
    - **CATEGORY:** Category_ID (INT), Category_Name (VARCHAR), Description (VARCHAR)
    - **SUPPLIER:** Supplier_ID (INT), Supplier_Name (VARCHAR), Contact_No (VARCHAR), Address (VARCHAR), GST_Number (VARCHAR)
    - **PRODUCT:** Product_ID (INT), Product_Name (VARCHAR), Category_ID (INT), Supplier_ID (INT), Price (DECIMAL), Stock (INT)
-   - **CUSTOMER:** Customer_ID (INT), Customer_Name (VARCHAR), Phone (VARCHAR), Email (VARCHAR), Address (VARCHAR), Registration_Date (DATE), Loyalty_Points (INT)
+   - **CUSTOMER:** Customer_ID (INT), Customer_Name (VARCHAR), Phone (VARCHAR), Email (VARCHAR), Address (VARCHAR), Registration_Date (DATE), Loyalty_Points (INT), Loyalty_Tier (VARCHAR)
    - **DELIVERY_AGENT:** Agent_ID (INT), Agent_Name (VARCHAR), Phone (VARCHAR), Vehicle_Number (VARCHAR)
    - **ORDERS:** Order_ID (INT), Customer_ID (INT), Agent_ID (INT), Order_Date (DATE), Total_Amount (DECIMAL), Status (VARCHAR), Discount (DECIMAL)
    - **PAYMENT:** Payment_ID (INT), Order_ID (INT), Payment_Date (DATE), Amount (DECIMAL), Payment_Mode (VARCHAR), Payment_Status (VARCHAR)
-   - **ORDER_ITEM:** Order_Item_ID (INT), Order_ID (INT), Product_ID (INT), Quantity (INT), Price (DECIMAL)
+   - **ORDER_ITEM:** Order_ID (INT), Product_ID (INT), Quantity (INT), Price (DECIMAL)
+   - **ORDER_AUDIT:** Audit_ID (INT), Order_ID (INT), Old_Status (VARCHAR), New_Status (VARCHAR), Changed_At (TIMESTAMP)
 
    ### 5.2 ER Diagram Description
    - A **CATEGORY** contains multiple **PRODUCT**s (1:N relationship).
@@ -62,21 +63,25 @@
    - CATEGORY (**Category_ID**, Category_Name, Description)
    - SUPPLIER (**Supplier_ID**, Supplier_Name, Contact_No, Address, GST_Number)
    - PRODUCT (**Product_ID**, Product_Name, *Category_ID*, *Supplier_ID*, Price, Stock)
-   - CUSTOMER (**Customer_ID**, Customer_Name, Phone, Email, Address, Registration_Date, Loyalty_Points)
+   - CUSTOMER (**Customer_ID**, Customer_Name, Phone, Email, Address, Registration_Date, Loyalty_Points, Loyalty_Tier)
    - DELIVERY_AGENT (**Agent_ID**, Agent_Name, Phone, Vehicle_Number)
    - ORDERS (**Order_ID**, *Customer_ID*, *Agent_ID*, Order_Date, Total_Amount, Status, Discount)
    - PAYMENT (**Payment_ID**, *Order_ID*, Payment_Date, Amount, Payment_Mode, Payment_Status)
-   - ORDER_ITEM (**Order_Item_ID**, *Order_ID*, *Product_ID*, Quantity, Price)
+   - ORDER_ITEM (**Order_ID**, **Product_ID**, Quantity, Price)
+   - ORDER_AUDIT (**Audit_ID**, *Order_ID*, Old_Status, New_Status, Changed_At)
 
 6. ## Normalization
    ### 6.1 First Normal Form (1NF)
    All tables adhere to 1NF by ensuring that every attribute contains only atomic (indivisible) values. There are no repeating groups or arrays within any row. Each record is uniquely identified by a Primary Key (e.g., `Product_ID` in `PRODUCT`).
 
    ### 6.2 Second Normal Form (2NF)  
-   The schema satisfies 2NF because it is already in 1NF, and all non-key attributes are fully functionally dependent on the entire primary key. For example, in the `ORDER_ITEM` table, `Quantity` and `Price` depend entirely on the composite relationship defined by the primary key `Order_Item_ID`, rather than just a part of a composite key.
+   The schema satisfies 2NF because it is already in 1NF, and all non-key attributes are fully functionally dependent on the entire primary key. For example, in the `ORDER_ITEM` table, `Quantity` and `Price` depend entirely on the composite primary key `(Order_ID, Product_ID)`, rather than just a part of the composite key.
 
    ### 6.3 Third Normal Form (3NF)
    The design meets 3NF criteria by eliminating transitive dependencies. No non-primary-key attribute is dependent on another non-primary-key attribute. For instance, rather than storing `Supplier_Name` inside the `PRODUCT` table, we store the `Supplier_ID` as a foreign key, pointing to the `SUPPLIER` table where supplier details are kept. This prevents data anomaly upon updates.
+
+   ### 6.4 Denormalization
+   To improve read performance and simplify the billing logic, `Total_Amount` and `Discount` are stored explicitly in the `ORDERS` table, rather than strictly computing them dynamically from `ORDER_ITEM` during every read.
 
 7. ## Data Dictionary
 
@@ -93,7 +98,7 @@
    | | Order_Date | DATE | NOT NULL | Date order was placed |
    | | Total_Amount | DECIMAL(10,2) | NOT NULL | Computed total cost |
    | | Status | VARCHAR(20) | DEFAULT 'Pending' | Order fulfillment state |
-   *(Note: The above dictionary structure applies similarly across all 8 tables mapped in the schema.)*
+   *(Note: The above dictionary structure applies similarly across all 9 tables mapped in the schema, including the new ORDER_AUDIT table managed by an AFTER UPDATE trigger.)*
 
 8. ## SQL Implementation
    ### 8.1 DDL Summary
@@ -132,7 +137,7 @@
 11. ## Challenges and Solutions
     - **Challenge 1: Transaction Integrity during Checkout**
       *Issue:* A network failure during checkout could result in stock being deducted without the order being saved.
-      *Solution:* Implemented MySQL Transactions (`connection.beginTransaction()`) in the Express backend so that the `ORDERS`, `ORDER_ITEM`, and `PAYMENT` inserts, along with `PRODUCT` updates, are rolled back entirely if any single step fails.
+      *Solution:* Implemented MySQL Transactions (`connection.beginTransaction()`) in the Express backend so that the `ORDERS`, `ORDER_ITEM`, and `PAYMENT` inserts, along with atomic `PRODUCT` stock deduction updates, are rolled back entirely if any single step fails or if stock is insufficient.
     - **Challenge 2: Async/Await Race Conditions**
       *Issue:* The dashboard required data from 4 different API endpoints before rendering, causing UI flickering.
       *Solution:* Utilized `Promise.all()` to fetch Products, Low-Stock data, Orders, and Suppliers concurrently, only updating the DOM once all data was successfully retrieved.
