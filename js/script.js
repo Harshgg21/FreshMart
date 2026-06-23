@@ -1311,7 +1311,7 @@ window.processCheckout = async function() {
         
         checkoutCart = [];
         if (discEl) discEl.value = 0;
-        if (customerSelect) customerSelect.value = '';
+        if (customerSearch) customerSearch.value = '';
         
         drawProductsGrid();
         updateCartUI();

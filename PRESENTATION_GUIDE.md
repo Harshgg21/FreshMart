@@ -20,10 +20,10 @@ This guide is designed to help you confidently present the **FreshMart** Databas
   SELECT * FROM PRODUCT;
 
   -- Finding critical low stock items (Filtering logic)
-  SELECT p.Product_ID, p.Product_Name, p.Stock, p.Min_Stock, s.Supplier_Name 
+  SELECT p.Product_ID, p.Product_Name, p.Stock, s.Supplier_Name 
   FROM PRODUCT p 
   LEFT JOIN SUPPLIER s ON p.Supplier_ID = s.Supplier_ID 
-  WHERE p.Stock <= p.Min_Stock;
+  WHERE p.Stock < 50;
 
   -- Fetching recent transactions with JOINs to resolve Foreign Keys
   SELECT o.*, c.Customer_Name, da.Agent_Name 
@@ -100,7 +100,7 @@ This guide is designed to help you confidently present the **FreshMart** Databas
 * **The Hidden Trigger Action:**
   ```sql
   -- This executes silently within MySQL without the Node.js backend asking it to!
-  CREATE TRIGGER after_order_update
+  CREATE TRIGGER trg_OrderStatusChange
   AFTER UPDATE ON ORDERS
   FOR EACH ROW
   BEGIN
@@ -121,10 +121,10 @@ This guide is designed to help you confidently present the **FreshMart** Databas
 * **API Route Hit:** `POST /api/products`
 * **Under the Hood (SQL Queries):**
   ```sql
-  INSERT INTO PRODUCT (Product_Name, Category, Price, Stock, Min_Stock, Supplier_ID) 
-  VALUES (?, ?, ?, ?, ?, ?);
+  INSERT INTO PRODUCT (Product_Name, Price, Stock, Category_ID, Supplier_ID) 
+  VALUES (?, ?, ?, ?, ?);
   ```
-* **Talking Point for Judges:** *"When registering a product, the `Supplier_ID` acts as a Foreign Key linking to the `SUPPLIER` table. This creates a Normalized Database Structure, preventing data duplication. If a supplier's name or address changes, we only update the Supplier table, and all linked products instantly reflect the correct supplier information."*
+* **Talking Point for Judges:** *"When registering a product, the `Supplier_ID` and `Category_ID` act as Foreign Keys linking to the `SUPPLIER` and `CATEGORY` tables. This creates a Normalized Database Structure, preventing data duplication. If a supplier's name or a category's name changes, we only update their respective tables, and all linked products instantly reflect the correct information."*
 
 ---
 
